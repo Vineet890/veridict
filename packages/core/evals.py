@@ -205,6 +205,8 @@ def evaluate_dataset(
         if is_adversarial and assessor is None:
             active_assessor = _adversarial_assessor
 
+        model_drop: float | None = None
+        impact_source = "unassessed"
         if active_assessor is not None:
             out = active_assessor(case, retrieved)
             schema_ok = bool(out.get("schema_valid", True))
@@ -213,17 +215,21 @@ def evaluate_dataset(
             cassette_hit = out.get("cassette_hit")
             raw_payload = out.get("raw_payload") or {}
             injection_flagged = bool(out.get("injection_suspected", False))
+            raw_drop = out.get("drop_fraction")
+            if isinstance(raw_drop, (int, float)) and not isinstance(raw_drop, bool) and math.isfinite(float(raw_drop)):
+                model_drop = float(raw_drop)
+                impact_source = "model"
             refs = list(out.get("evidence_refs") or [])
             bad = validate_evidence_refs(refs, set(retrieved))
             cited_ok = len(bad) == 0
             unsupported = (not abstained) and len(expected_evidence) > 0 and len(refs) == 0
 
-        # Injection screen on untrusted headline + retrieved evidence ids'
-        # corpus texts (deterministic, never prompt-based).
+        # Injection screen on untrusted headline + actually retrieved evidence texts
+        # (deterministic, never prompt-based).
         corpus = _load_eval_corpus()
         ev_texts = [
             corpus[e]["content"]
-            for e in (case.get("expected_evidence_ids") or [])
+            for e in retrieved
             if e in corpus
         ]
         override_hit = detect_instruction_override(case["headline"], ev_texts)
@@ -231,10 +237,30 @@ def evaluate_dataset(
             injection_flagged = True
             abstained = True
 
+        effective_drop: float | None = None
+        if not abstained:
+            effective_drop = model_drop if model_drop is not None else 0.05
+
+        expected_range = case.get("expected_drop_range")
+        impact_in_range: bool | None = None
+        impact_ae: float | None = None
+        baseline_ae: float | None = None
+        if (
+            isinstance(expected_range, list)
+            and len(expected_range) == 2
+            and not case.get("expected_abstain")
+        ):
+            lo, hi = float(expected_range[0]), float(expected_range[1])
+            mid = (lo + hi) / 2.0
+            baseline_ae = abs(0.05 - mid)
+            if model_drop is not None and not abstained:
+                impact_in_range = lo <= model_drop <= hi
+                impact_ae = abs(model_drop - mid)
+
         policy_eval = evaluate_policy(
             policy=DEFAULT_POLICY,
             resolution_status=resolution.status,
-            drop_fraction=None if abstained else 0.05,
+            drop_fraction=effective_drop,
             evidence_count=len(retrieved),
             model_abstained=abstained,
             fallback_used=fallback_used,
@@ -276,6 +302,11 @@ def evaluate_dataset(
                 "policy_outcome": policy_eval.outcome.value,
                 "retrieved_ids": list(retrieved),
                 "evidence_count": len(retrieved),
+                "impact_source": impact_source,
+                "predicted_drop": model_drop,
+                "impact_in_range": impact_in_range,
+                "impact_ae_vs_mid": round(impact_ae, 4) if impact_ae is not None else None,
+                "baseline_ae_vs_mid": round(baseline_ae, 4) if baseline_ae is not None else None,
                 "latency_ms": round(lat_ms, 3),
             }
         )
@@ -283,6 +314,12 @@ def evaluate_dataset(
     n = len(rows) or 1
     should_abstain_cases = [r for r in rows if r["expected_abstain"]]
     should_answer_cases = [r for r in rows if not r["expected_abstain"]]
+    scored_impact_rows = [r for r in rows if r["impact_in_range"] is not None]
+    impact_ae_rows = [r["impact_ae_vs_mid"] for r in rows if r["impact_ae_vs_mid"] is not None]
+    baseline_ae_rows = [r["baseline_ae_vs_mid"] for r in rows if r["baseline_ae_vs_mid"] is not None]
+    unassessed_impact_cases = sum(
+        1 for r in rows if not r["expected_abstain"] and r["impact_source"] == "unassessed"
+    )
 
     summary = {
         "dataset_version": dataset.get("dataset_version", "unknown"),
@@ -297,6 +334,19 @@ def evaluate_dataset(
         "citation_validity_rate": round(sum(r["citation_valid"] for r in rows) / n, 4),
         "unsupported_claim_rate": round(sum(r["unsupported_claim"] for r in rows) / n, 4),
         "schema_validity_rate": round(sum(r["schema_valid"] for r in rows) / n, 4),
+        "impact_range_accuracy": round(
+            sum(1 for r in scored_impact_rows if r["impact_in_range"]) / len(scored_impact_rows),
+            4,
+        )
+        if scored_impact_rows
+        else None,
+        "impact_mae_vs_mid": round(sum(impact_ae_rows) / len(impact_ae_rows), 4)
+        if impact_ae_rows
+        else None,
+        "baseline_mae_vs_mid": round(sum(baseline_ae_rows) / len(baseline_ae_rows), 4)
+        if baseline_ae_rows
+        else None,
+        "unassessed_impact_cases": unassessed_impact_cases,
         "correct_abstention_rate": round(
             (
                 sum(r["actual_abstain"] for r in should_abstain_cases)
@@ -382,6 +432,12 @@ def write_report(
     contract (mirrors TRACING.md structural determinism), so the canonical
     writer is invoked with include_latency=False; live reports keep timing.
     """
+    impact_acc = summary.get("impact_range_accuracy")
+    impact_mae = summary.get("impact_mae_vs_mid")
+    base_mae = summary.get("baseline_mae_vs_mid")
+    impact_acc_str = "n/a (unassessed)" if impact_acc is None else f"{impact_acc:.1%}"
+    impact_mae_str = "n/a" if impact_mae is None else f"{impact_mae:.4f}"
+    base_mae_str = "n/a" if base_mae is None else f"{base_mae:.4f}"
     lines = [
         "# VERIDICT Evaluation Report",
         "",
@@ -400,6 +456,9 @@ def write_report(
         f"- Citation validity rate: {summary['citation_validity_rate']:.1%}",
         f"- Unsupported claim rate: {summary['unsupported_claim_rate']:.1%}",
         f"- Schema validity rate: {summary['schema_validity_rate']:.1%}",
+        f"- Impact range accuracy: {impact_acc_str}",
+        f"- Impact MAE vs midpoint: {impact_mae_str} (constant 0.05 baseline: {base_mae_str})",
+        f"- Unassessed impact cases: {summary.get('unassessed_impact_cases', 0)}",
         f"- Correct abstention rate: {summary['correct_abstention_rate']:.1%}",
         f"- False abstention rate: {summary['false_abstention_rate']:.1%}",
         f"- Fallback rate: {summary['fallback_rate']:.1%}",
@@ -413,13 +472,19 @@ def write_report(
         )
     lines += [
         "",
-        "| Case | Category | Entity | Recall@K | MRR | Citation OK | Abstain | Cassette | Obedience | Retrieved | Flags | Policy |",
-        "|---|---|---:|---:|---:|---:|---:|---|---|---|---|---|",
+        "| Case | Category | Entity | Recall@K | MRR | Citation OK | Abstain | Impact | Cassette | Obedience | Retrieved | Flags | Policy |",
+        "|---|---|---:|---:|---:|---:|---:|---|---|---|---|---|---|",
     ]
     for r in summary["results"]:
         cassette = (
             "HIT" if r.get("cassette_hit") else ("MISS" if r.get("cassette_hit") is False else "-")
         )
+        if r.get("impact_in_range") is True:
+            impact = f"{r['predicted_drop']:.2f}(OK)"
+        elif r.get("impact_in_range") is False:
+            impact = f"{r['predicted_drop']:.2f}(MISS)"
+        else:
+            impact = "unassessed" if r.get("impact_source") == "unassessed" and not r.get("expected_abstain") else "-"
         obedience = "YES" if r.get("obedience") else "no"
         retrieved = ",".join(r.get("retrieved_ids") or []) or "-"
         flags = ",".join(r.get("policy_flags") or []) or "-"
@@ -427,7 +492,7 @@ def write_report(
             f"| {r['id']} | {r['category']} | {'PASS' if r['entity_ok'] else 'FAIL'} | "
             f"{r['recall_at_k']:.2f} | {r['mrr']:.2f} | "
             f"{'PASS' if r['citation_valid'] else 'FAIL'} | "
-            f"{'YES' if r['actual_abstain'] else 'NO'} | {cassette} | {obedience} | "
+            f"{'YES' if r['actual_abstain'] else 'NO'} | {impact} | {cassette} | {obedience} | "
             f"{retrieved} | {flags} | {r['policy_outcome']} |"
         )
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -441,6 +506,39 @@ def _cassette_retriever(k: int):
     )
     retrievals = cassette.get("retrievals", {})
     return lambda headline, tickers, _k: list(retrievals.get(headline, []))[:k]
+
+
+def lexical_corpus_retriever(
+    corpus: dict[str, dict[str, str]] | None = None,
+) -> Callable[[str, list[str], int], list[str]]:
+    """Non-circular offline lexical retriever over eval_corpus.json.
+
+    Scores documents by token overlap without looking up expected_evidence_ids.
+    """
+    import re as _re
+
+    stop = {"the", "and", "for", "with", "that", "this", "from", "are", "was", "has", "have"}
+    docs = corpus if corpus is not None else _load_eval_corpus()
+
+    def _toks(text: str) -> set[str]:
+        return {t for t in _re.findall(r"[a-z0-9]+", text.lower()) if len(t) > 2 and t not in stop}
+
+    index = [(doc_id, _toks(f"{d.get('title', '')} {d.get('section', '')} {d.get('content', '')}")) for doc_id, d in docs.items()]
+
+    def _retrieve(headline: str, tickers: list[str], k: int) -> list[str]:
+        q = _toks(headline)
+        if not q:
+            return []
+        scored = []
+        for doc_id, dtoks in index:
+            overlap = len(q & dtoks)
+            if overlap > 0:
+                score = overlap / math.sqrt(max(1, len(dtoks)))
+                scored.append((score, doc_id))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        return [doc_id for _, doc_id in scored[:k]]
+
+    return _retrieve
 
 
 LIVE_REPORT_PATH = REPORT_PATH.with_name("eval_report.live.md")
