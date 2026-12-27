@@ -45,4 +45,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"VERIDICT_PORT\", \"8000\")}/health', timeout=3)" || exit 1
 
-CMD ["sh", "-c", "exec uv run --no-sync uvicorn services.api.main:app --host ${VERIDICT_HOST:-0.0.0.0} --port ${VERIDICT_PORT:-8000}"]
+CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn services.api.main:app --host ${VERIDICT_HOST:-0.0.0.0} --port ${VERIDICT_PORT:-8000}"]

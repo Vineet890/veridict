@@ -23,12 +23,13 @@
 - No investment advice or regulatory certification claim.
 - No real-time exchange market data feed (typed prices are user-provided).
 
-## 3. Model Role, Safety & Abstain Integrity
+## 3. Model Role, Security Boundary & Abstain Integrity
 
-- **Untrusted text invariant**: All headlines and retrieved text are untrusted data. Deterministic regex heuristics (`packages/core/injection.py`, covering English paraphrases, role hijacks, delimiter spoofing, and Hindi/Hinglish overrides) run outside the prompt.
+- **Security boundary = architectural containment (tested in `tests/unit/test_containment.py`)**: The LLM never receives portfolio holdings, executes zero tools, cannot emit `APPROVED`, and every reply passes strict Pydantic schema (`extra="forbid"`) + citation allowlist validation before deterministic `Decimal` math runs.
+- **Advisory injection screen (NOT a standalone defense)**: Regex heuristics (`packages/core/injection.py`) are a **best-effort advisory signal only**. Zero-shot evaluation on unseen third-party `deepset/prompt-injections` (`N=100`) measured **`100.0%` miss rate (`0/44`)** and **`0.0%` false-alarm rate (`0/56`)**.
+- **Directional impact, not calibrated**: `impact_fraction` is a directional qualitative signal for human review — on frozen `held_out` (`N=24`), `severity-v1.0` MAE (`0.0200`) did not beat the naive constant `0.05` baseline (`0.0134`). The product's value is retrieval + citation + entity/abstention discipline + tamper-evident audit + human approval gate.
 - **No-evidence abstention**: A supported issuer with zero indexed filings (e.g., `NKE` before ingestion) deterministically returns `ABSTAIN` (`severity_source="abstain:no-evidence"`) without calling the LLM.
 - **Cross-company guard**: Fallback search never drops the issuer filter for company-specific headlines, preventing another company's filing from being attached as evidence.
-- **No portfolio leakage**: The LLM never receives portfolio holdings and never emits `APPROVED`.
 
 ## 4. Live Eval Lane Results (2026-12-27, Committed in `docs/eval_report.live.md`)
 
@@ -80,10 +81,10 @@ Full report: [eval_report.heldout.md](eval_report.heldout.md) · Reviewer guide:
 
 - **Small golden dataset**: `data/golden_dataset.json` currently holds 15 cases; cassette mode reports `unassessed` for the 7 non-adversarial cases (live lane `scripts/run_live_eval.py` scores them against the real LLM and `0.0400` constant baseline).
 - **Static entity registry (recognized ≠ loaded)**: Recognizes **50+ major US equities** with common-word collision guards (`apple harvest`, `Amazon rainforest`, `fed up customers`); **only 8 issuers** are currently loaded in the local corpus (`AAPL`, `TSLA`, `NVDA`, `AMZN`, `GOOGL`, `META`, `MSFT`, `JPM`). Unloaded supported issuers (e.g., `NKE`, `SBUX`, `BA`) abstain deterministically as `abstain:no-evidence`; unrecognized issuers abstain as `UNRESOLVED`.
-- **Regex injection detection**: Covers paraphrases and Hindi/Hinglish families, but novel adversarial phrasing can still evade static patterns (bounded schema/citation checks and human review remain defense-in-depth).
+- **Regex injection detection (advisory only)**: Zero-shot evaluation on unseen `deepset/prompt-injections` (`N=100`) recorded a `100.0%` miss rate (`0/44`) and `0.0%` false-alarm rate (`0/56`). Static patterns are **not** a security boundary; architectural containment (`tests/unit/test_containment.py`) and human review are.
 - **Dependency exceptions**: Temporary per-CVE `pip-audit` risk acceptances for upstream-unfixed `orjson 3.13.0` and dev-only `pillow 13.0.0` are tracked in [SECURITY.md](SECURITY.md).
 
-## 5. Reproducible Commands
+## 7. Reproducible Commands
 
 ```bash
 # Ingest real SEC EDGAR 10-K Item 1A filings (requires SEC_USER_AGENT in .env)

@@ -183,6 +183,13 @@ class ModelAssessment(BaseModel):
     abstain: bool = False
     abstain_reason: str | None = Field(default=None, max_length=500)
 
+    @field_validator("impact_fraction", "assessment_confidence", mode="before")
+    @classmethod
+    def reject_string_or_bool(cls, value: Any) -> Any:
+        if isinstance(value, (str, bool)):
+            raise ValueError("numeric field must be a JSON number, not string or bool")
+        return value
+
     @field_validator("impact_fraction", "assessment_confidence")
     @classmethod
     def check_finite(cls, value: float | None) -> float | None:

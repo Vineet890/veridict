@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import http.client
 import os
+import shutil
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -19,31 +19,38 @@ PORT = 4179
 URL = f"http://127.0.0.1:{PORT}"
 
 
-def _wait_ready(url: str, timeout: float = 15.0) -> None:
+def _wait_ready(port: int, timeout: float = 15.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        conn: http.client.HTTPConnection | None = None
         try:
-            if urllib.request.urlopen(url, timeout=2).status == 200:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            conn.request("GET", "/")
+            if conn.getresponse().status == 200:
                 return
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (OSError, http.client.HTTPException):
             time.sleep(0.3)
-    raise RuntimeError(f"vite preview did not start at {url}")
+        finally:
+            if conn is not None:
+                conn.close()
+    raise RuntimeError(f"vite preview did not start on port {port}")
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env["VITE_DEMO_MODE"] = "true"
+    npx_bin = shutil.which("npx") or "npx"
     proc = subprocess.Popen(
-        ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(PORT)],
+        [npx_bin, "vite", "preview", "--host", "127.0.0.1", "--port", str(PORT)],
         cwd=str(FRONTEND),
         env=env,
-        shell=os.name == "nt",
+        shell=False,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
     try:
-        _wait_ready(URL)
+        _wait_ready(PORT)
         with sync_playwright() as p:
             browser = None
             for channel in ("msedge", "chrome"):
