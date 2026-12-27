@@ -62,8 +62,6 @@ jobs:
       DATABASE_URL: postgresql://veridict_runtime:ci_runtime_password@127.0.0.1:5432/veridict
       VERIDICT_REDIS_URL: redis://127.0.0.1:6379
       VERIDICT_REDIS_ENABLED: "true"
-      VERIDICT_EVAL_MODE: cassette
-      VERIDICT_LLM_PROVIDER_CHAIN: cassette
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v5.3.1
@@ -88,7 +86,8 @@ jobs:
                   cur.execute('GRANT veridict_app TO veridict_runtime')
           "
       - name: Run database & Redis integration tests
-        run: uv run pytest -m integration -k "not (test_ingest or test_reranker or test_vector_store_search)"
+        # Exclude tests requiring pre-ingested SEC corpus or Hugging Face model downloads.
+        run: uv run pytest -m integration -k "not (test_ingest or test_reranker or test_vector_store_search or test_search)"
 
   eval-regression:
     runs-on: ubuntu-latest
