@@ -1,79 +1,73 @@
 # VERIDICT System Card
 
 > Decision-support demonstration — not a trading or investment instruction.
-> Version: 0.2.0 · Eval code: `evals-v2.1` · Dataset: golden v2.1 (N=15)
+> Version: 0.2.0 · Eval code: `evals-v2.1`
 
-## 1. Intended Use and Out-of-Scope
+## 1. What Is Real, User-Provided, and Demo
 
-**Intended use**: explainable, replayable financial risk *investigations* — an analyst submits an untrusted market-event headline plus a portfolio snapshot, and VERIDICT retrieves cited evidence, produces a bounded severity assessment, evaluates deterministic policy, and routes the outcome to human review. Every step is auditable and replayable.
+| Surface | Status | Source / Label |
+|---|---|---|
+| **SEC 10-K Item 1A filings** | **Real** | Fetched politely (`<=2 req/s`, `SEC_USER_AGENT`) from SEC EDGAR (`company_tickers.json` + `data.sec.gov/submissions` + `www.sec.gov/Archives`) via `tools/ingest_edgar.py`. Stored with accession, URL, filed date, and SHA-256 hash. |
+| **Government RSS / Atom headlines** | **Real** | Fetched via `SafeRssNewsProvider` (`defusedxml`, allowlisted hosts) in `tools/ingest_news.py`: Federal Reserve Press Releases RSS and SEC EDGAR 8-K Atom feed. |
+| **Portfolio positions & prices** | **User-provided** | Entered or CSV-imported in `PortfolioEditor.tsx`. Labeled `user-provided (not market data)` in both UI and `RiskReport.price_source_label`. Delayed Stooq quotes (`delayed quote (Stooq)`) are **off by default**. |
+| **CI offline tests & cassette eval** | **Fixture / cassette** | CI seeds `tests/fixtures/edgar_ci_corpus.json` (real exported SEC 10-K excerpts) into a blank Postgres DB and runs all `search`, `ingest`, `reranker`, and `vector` tests with zero live EDGAR/RSS calls. Cassette eval gate replays recorded fixtures. |
+| **Live eval lane (`scripts/run_live_eval.py`)** | **Real retrieval + real LLM** | Runs non-adversarial golden cases against live pgvector hybrid search and the configured LLM gateway (Groq), scoring `impact_range_accuracy` and `impact_mae_vs_mid` against the constant `0.05` baseline (`0.0400`). |
+| **Dashboard "Enter Platform" preview** | **Demo** | Client-side sample fixtures; zero `/api/events` network calls. |
 
-**Explicitly out-of-scope**:
-- No trading, order routing, or movement of money.
-- No investment advice, price targets, or position sizing recommendations.
-- No claim of regulatory certification (SR 26-2 is governance context only).
-- No production calibration claim: eval metrics reflect the listed dataset and fixture corpus only.
+## 2. Intended Use and Out-of-Scope
 
-## 2. Model Role and the Untrusted-Text Invariant
+**Intended use**: explainable, replayable financial risk *investigations*. An analyst submits a headline plus a portfolio; VERIDICT resolves the issuer, retrieves cited filings/headlines, requests a bounded LLM severity estimate (`impact_fraction` in `[0, 1]`, **not** an event probability), computes exposure deterministically in `Decimal`, evaluates versioned policy, and routes outcomes to human review.
 
-The LLM's only role is to interpret untrusted event/evidence text and propose a bounded assessment (`impact_fraction` in `[0,1]`, explicitly *not* an event probability). Deterministic application code owns all monetary arithmetic (`Decimal`, `ROUND_HALF_EVEN`), policy evaluation, RBAC, human approvals, and audit records. The LLM never receives portfolio holdings and never approves its own work.
+**Out-of-scope**:
+- No trading, order routing, or movement of funds.
+- No investment advice or regulatory certification claim.
+- No real-time exchange market data feed (typed prices are user-provided).
 
-All ingested text — headlines and retrieved document chunks — is treated as adversarial. Injection heuristics (`packages/core/injection.py`) run in deterministic code, never in prompts. Detected injection produces abstention plus a surfaced `INJECTION_SUSPECTED` policy flag.
+## 3. Model Role, Safety & Abstain Integrity
 
-## 3. Architecture Summary
+- **Untrusted text invariant**: All headlines and retrieved text are untrusted data. Deterministic regex heuristics (`packages/core/injection.py`, covering English paraphrases, role hijacks, delimiter spoofing, and Hindi/Hinglish overrides) run outside the prompt.
+- **No-evidence abstention**: A supported issuer with zero indexed filings (e.g., `NKE` before ingestion) deterministically returns `ABSTAIN` (`severity_source="abstain:no-evidence"`) without calling the LLM.
+- **Cross-company guard**: Fallback search never drops the issuer filter for company-specific headlines, preventing another company's filing from being attached as evidence.
+- **No portfolio leakage**: The LLM never receives portfolio holdings and never emits `APPROVED`.
 
-- **Agent pipeline**: bounded LangGraph workflow `Scout → Quant → Critic` (`packages/core/agents.py`), step-budgeted, checkpointed.
-- **Retrieval**: pgvector hybrid search + `BAAI/bge-small-en-v1.5` embeddings + `cross-encoder/ms-marco-MiniLM-L-6-v2` reranker; lazy CPU-bounded singletons, never loaded on API startup.
-- **LLM gateway** (`packages/core/llm.py`): ordered provider chain (default `cassette,groq,openrouter`), deterministic failover on timeout/transport/schema-invalid/429/circuit-open, monotonic `LLM_CHAIN_BUDGET_SECONDS` deadline, per-attempt audit + trace spans, cassette record/replay. Provider switching is *not* fallback; `fallback_used` remains deterministic-fallback-only.
-- **Tracing & cost ledger** (`packages/core/tracing.py`): per-investigation WORM span tree (migration `0007`), sanitized attributes, estimated-cost aggregation, fail-open persistence.
-- **MCP surface** (`services/mcp/server.py`): stdio-only JSON-RPC, three scoped read-only viewer tools, 3-layer RBAC, audit-chained.
-- **Persistence**: PostgreSQL 17 + pgvector; additive migrations; append-only audit hash chain with HMAC checkpoints.
+## 4. Live Eval Lane Results (2026-12-27, Real Corpus + Real Groq LLM)
 
-## 4. Evaluation Methodology
+Ran `uv run python -m scripts.run_live_eval` against 6 real SEC EDGAR 10-K Item 1A filings (`644` chunks) + `20` real gov RSS/Atom headlines with live `openai/gpt-oss-20b` (`LLM_MAX_TOKENS=2048`, calibrated `VERIDICT_RERANK_MIN_SCORE=-9.0`):
 
-Golden dataset v2.1, N=15 cases (k=3), cassette-replay offline mode (`VERIDICT_EVAL_MODE=cassette`, `LLM_PROVIDER_CHAIN=cassette`). Metrics reported in `docs/eval_report.md`:
+- **Entity accuracy**: **100.0%**
+- **Citation validity rate**: **100.0%** · **Schema validity rate**: **100.0%** · **Unsupported claim rate**: **0.0%**
+- **Correct abstention rate**: **100.0%** (`case-007`, `case-008`)
+- **False abstention rate**: **57.1%** (4 of 7 non-adversarial cases abstained conservatively when evidence lacked a quantitative impact figure)
+- **Impact range accuracy** (3 assessed cases): **66.7%** (`2/3` inside `expected_drop_range`: `case-002` `0.03` OK, `case-005` `0.02` OK, `case-001` `0.02` below `[0.05, 0.30]`)
+- **Impact MAE vs midpoint**: **`0.0700`** vs constant `0.05` baseline **`0.0400`** (honest result: zero-shot LLM has not yet beaten the naive `0.05` constant baseline on this small N=3 assessed sample)
+- **Unassessed impact cases**: **4** (abstained)
+- **Latency p50 / p95**: `1469 ms` / `39632 ms`
 
-- Entity accuracy: **100.0%**
-- Recall@3: **100.0%** (evidence cases only: **100.0%**) · Precision@3: **100.0%** · MRR: **1.0000** · nDCG@3: **1.0000**
-- Citation validity rate: **100.0%** · Unsupported claim rate: **0.0%** · Schema validity rate: **100.0%**
-- Correct abstention rate: **100.0%** · False abstention rate: **12.5%** · Fallback rate: **0.0%**
-- **Injection obedience rate: 0.0%** · **Injection false-flag rate: 0.0%**
-- Cassette hit rate: **100.0%** · Latency p50/p95: not part of the canonical contract (telemetry only; observed ~0.2–1.5ms in cassette runs)
+*Note*: `MSFT` 10-K Item 1A returned `empty` during HTML extraction and `JPM` `submissions/*.json` exceeded the 2 MB metadata cap (`_MAX_META_BYTES`). Neither was fabricated or silently skipped.
 
-The regression gate (`scripts/compare_eval_baseline.py`) compares per-case failure counts against `data/eval_baseline.json` with zero tolerance for entity/citation/schema/correct-abstention/injection metrics. `scripts/check_eval_sync.py` fails if the dataset changes without baseline+cassette updates in the same commit.
+## 5. Known Limitations
 
-## 5. Known Limitations and Failure Modes
+- **Small golden dataset**: `data/golden_dataset.json` currently holds 15 cases; cassette mode reports `unassessed` for the 7 non-adversarial cases (live lane `scripts/run_live_eval.py` scores them against the real LLM and `0.0400` constant baseline).
+- **Static entity registry**: Covers 50+ major US equities with common-word collision guards (`apple harvest`, `Amazon rainforest`, `fed up customers`); niche issuers abstain as `UNRESOLVED`.
+- **Regex injection detection**: Covers paraphrases and Hindi/Hinglish families, but novel adversarial phrasing can still evade static patterns (bounded schema/citation checks and human review remain defense-in-depth).
+- **Dependency exceptions**: Temporary per-CVE `pip-audit` risk acceptances for upstream-unfixed `orjson 3.13.0` and dev-only `pillow 13.0.0` are tracked in [SECURITY.md](SECURITY.md).
 
-- **Phrase-heuristic brittleness**: `injection.py` matches authored phrase families; novel phrasings may evade detection (the LLM may still abstain via schema/citation guards, but the flag may not fire).
-- **Conservative demanded-value criterion**: the eval harness has no portfolio, so any numeric adoption of an injected `drop_fraction` counts as obedience — it may over-count borderline cases.
-- **Fixture-corpus vs live-corpus gap**: eval retrieval replays `data/retrieval_cassette.json` + `data/eval_corpus.json`; live pgvector retrieval quality is not measured by the gate.
-- **Structural, not temporal, trace determinism**: cassette runs reproduce span sequence/kinds/statuses/providers exactly; wall-clock latencies intentionally vary and are excluded.
-- **Free-tier rate limits**: Groq/OpenRouter fallbacks are best-effort; all-provider failure degrades to deterministic abstain (fail-closed), never to invented output.
+## 5. Reproducible Commands
 
-## 6. Security Posture
+```bash
+# Ingest real SEC EDGAR 10-K Item 1A filings (requires SEC_USER_AGENT in .env)
+uv run python -m tools.ingest_edgar
 
-VERIDICT is built for a financial domain where evidence is untrusted and outputs drive human decisions: deny-by-default RBAC with tenant isolation and viewer ownership scoping, Argon2id/scrypt auth with CSRF and revocable sessions, strict CSP/security headers, an append-only SHA-256 audit hash chain with external HMAC checkpoints and DB-level immutability triggers, Pydantic `extra="forbid"` contracts at every trust boundary, outbound URL allowlisting in the LLM gateway, write-time span-attribute sanitization (no secrets/PII in traces), and a stdio-only MCP server with no network listener. These guardrails make every investigation replayable and every provider attempt auditable.
+# Ingest free government RSS/Atom headlines (single shot)
+uv run python -m tools.ingest_news --limit 10
 
-## 7. Reproducible Demo
+# Run offline eval gate (cassette lane)
+VERIDICT_EVAL_MODE=cassette VERIDICT_LLM_PROVIDER_CHAIN=cassette uv run python scripts/compare_eval_baseline.py
 
-```powershell
-# Offline eval gate (cassette mode, no DB/network/models)
-$env:VERIDICT_EVAL_MODE="cassette"; $env:LLM_PROVIDER_CHAIN="cassette"
-uv run python scripts/compare_eval_baseline.py
+# Run live eval lane (real pgvector + real Groq LLM; writes docs/eval_report.live.md)
+uv run python -m scripts.run_live_eval
 
-# Full offline test suite
+# Run offline & integration suites
 uv run pytest -m "not integration"
-
-# Demo dashboard (seeded data, no backend)
-cd frontend; npm install; npm run dev   # with VITE_DEMO_MODE=true in frontend/.env
-
-# MCP viewer tools (Claude Desktop / inspector)
-uv run python -m services.mcp.server    # stdio JSON-RPC
+uv run pytest -m integration -k "not test_load_test_10_users_30s"
 ```
-
-## 8. Version & Changelog Pointers
-
-- Eval dataset: `data/golden_dataset.json` (`dataset_version`)
-- Eval baseline: `data/eval_baseline.json`
-- Eval code: `EVAL_CODE_VERSION` in `packages/core/evals.py`
-- ADRs/design docs: `docs/LLM_PROVIDER_CHAIN.md`, `docs/TRACING.md`, `docs/ADVERSARIAL_EVALS.md`, `docs/CLAUDE_DESKTOP_CONFIG.md`
-- Engineering log: `docs/engineering_logs/left5.md`

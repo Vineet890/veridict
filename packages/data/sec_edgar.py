@@ -27,10 +27,56 @@ ITEM_END = re.compile(r"item\s*1b[\.\s]|item\s*2[\.\s]", re.IGNORECASE)
 COMPANIES = {"AAPL": "320193", "TSLA": "1318605"}
 
 _MAX_META_BYTES = 2 * 1024 * 1024
+_MAX_TICKERS_BYTES = 2 * 1024 * 1024
 _MAX_FILING_BYTES = 20 * 1024 * 1024
-_MIN_REQUEST_INTERVAL_S = 0.25  # <= 4 req/s, well below SEC 10 req/s fair-access limit
+_MIN_REQUEST_INTERVAL_S = 0.55  # <= 2 req/s, polite under SEC 10 req/s fair-access limit
+COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 _RATE_LOCK = threading.Lock()
 _LAST_REQUEST_TS = 0.0
+_CIK_MAP_CACHE: dict[str, str] | None = None
+
+
+def resolve_ciks_from_sec(
+    tickers: list[str] | None = None,
+    *,
+    raw_json: bytes | None = None,
+) -> dict[str, str]:
+    """Resolve ticker -> unpadded digit CIK via SEC company_tickers.json.
+
+    When `raw_json` is supplied, parses offline with zero network calls.
+    """
+    global _CIK_MAP_CACHE
+    if raw_json is not None:
+        data = json.loads(raw_json.decode("utf-8"))
+        mapping = {
+            str(row["ticker"]).upper(): str(int(row["cik_str"]))
+            for row in data.values()
+            if "ticker" in row and "cik_str" in row
+        }
+    else:
+        if _CIK_MAP_CACHE is None:
+            headers = {"User-Agent": _user_agent()}
+            raw = _sec_get(
+                COMPANY_TICKERS_URL,
+                headers=headers,
+                max_bytes=_MAX_TICKERS_BYTES,
+            )
+            data = json.loads(raw.decode("utf-8"))
+            _CIK_MAP_CACHE = {
+                str(row["ticker"]).upper(): str(int(row["cik_str"]))
+                for row in data.values()
+                if "ticker" in row and "cik_str" in row
+            }
+        mapping = _CIK_MAP_CACHE
+
+    if tickers is None:
+        return dict(mapping)
+    out: dict[str, str] = {}
+    for t in tickers:
+        key = t.strip().upper()
+        if key in mapping:
+            out[key] = mapping[key]
+    return out
 
 
 def _throttle_sec_request() -> None:

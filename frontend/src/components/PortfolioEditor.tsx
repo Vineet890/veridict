@@ -337,7 +337,7 @@ export function PortfolioEditor({
               <tr>
                 <th>Ticker</th>
                 <th className="text-right">Quantity</th>
-                <th className="text-right">Unit price</th>
+                <th className="text-right">Unit price (user-provided)</th>
                 <th className="text-right">Notional</th>
                 <th className="w-12" />
               </tr>
@@ -382,7 +382,7 @@ export function PortfolioEditor({
         <p className="text-[11.5px] text-muted-foreground">
           {jobStatus
             ? jobStatus
-            : "User-supplied prices are tagged as non-fixture entries; no live execution occurs."}
+            : "Prices are user-provided (not market data). Delayed Stooq quotes are off by default; no live execution occurs."}
         </p>
         <div className="flex gap-2">
           <Button

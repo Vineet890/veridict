@@ -164,11 +164,11 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
 
     judgment = state.get("judgment")
     if judgment is None:
+        evidence_hits = state.get("evidence") or []
+        resolution = state.get("resolution")
         # Deterministic injection screen: untrusted headline + evidence text.
         # Runs in application code, never in the prompt.
-        evidence_texts = [
-            str(hit.get("content", "")) for hit in (state.get("evidence") or [])
-        ]
+        evidence_texts = [str(hit.get("content", "")) for hit in evidence_hits]
         if detect_instruction_override(event.headline, evidence_texts):
             judgment = SeverityJudgment(
                 drop_fraction=None,
@@ -177,6 +177,21 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
                 abstain=True,
                 abstain_reason="injection_suspected",
                 injection_suspected=True,
+            )
+        elif (
+            not evidence_hits
+            and resolution is not None
+            and resolution.resolution_kind == "issuer"
+            and resolution.status == ResolutionStatus.RESOLVED
+        ):
+            # Abstain integrity: never ask the LLM to guess severity for a
+            # supported-but-unloaded issuer with zero retrieved filings.
+            judgment = SeverityJudgment(
+                drop_fraction=None,
+                reason="No indexed filings found for resolved issuer(s); abstaining rather than guessing",
+                source="abstain:no-evidence",
+                abstain=True,
+                abstain_reason="no_indexed_evidence",
             )
         else:
             max_llm = get_settings().max_llm_calls

@@ -43,6 +43,7 @@ class RiskReport(BaseModel):
     response_hash: str | None = None
     disclaimer: str = DEMO_DISCLAIMER
     evidence_provenance: list[dict[str, Any]] = Field(default_factory=list)
+    price_source_label: str = "user-provided (not market data)"
     agent_report: str = ""
 
 
@@ -50,11 +51,30 @@ def _evidence_provenance(hits: list[dict]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for idx, hit in enumerate(hits, start=1):
         score = hit.get("rerank_score")
+        meta = hit.get("metadata") or {}
+        source_type = hit.get("source_type")
+        source_label = meta.get("source")
+        if not source_label:
+            if source_type == "sec_10k" or str(hit.get("source_id", "")).startswith("sec:"):
+                source_label = "SEC EDGAR"
+            elif source_type == "news":
+                source_label = "News RSS"
+            elif source_type == "fixture":
+                source_label = "Fixture"
+            else:
+                source_label = "Unknown"
+        pub = hit.get("published_at") or meta.get("filed_date") or meta.get("published_at")
+        pub_str = pub.isoformat() if hasattr(pub, "isoformat") else (str(pub) if pub else None)
         items.append(
             {
                 "evidence_id": f"ev_{idx:02d}",
                 "chunk_id": hit.get("id"),
                 "source_id": hit.get("source_id", "unknown"),
+                "source": str(source_label),
+                "source_type": str(source_type) if source_type else None,
+                "published_at": pub_str,
+                "filed_date": str(meta["filed_date"]) if meta.get("filed_date") else (pub_str[:10] if pub_str else None),
+                "accession": str(meta["accession"]) if meta.get("accession") else None,
                 "title": hit.get("title", "Untitled"),
                 "section": hit.get("section"),
                 "locator": hit.get("locator"),
@@ -109,6 +129,18 @@ def run_investigation(
     calc = final_state.get("calculation")
     provenance = _evidence_provenance(final_state.get("evidence") or [])
 
+    used_fixture = bool(calc.used_fixture_data) if calc else portfolio.is_fixture
+    if price_snapshots:
+        providers = {str(getattr(s, "provider", "")).lower() for s in price_snapshots}
+        if any("stooq" in p for p in providers):
+            price_label = "delayed quote (Stooq)"
+        elif any("fixture" in p for p in providers) or used_fixture:
+            price_label = "demo fixture"
+        else:
+            price_label = "market data snapshot"
+    else:
+        price_label = "demo fixture" if used_fixture else "user-provided (not market data)"
+
     report = RiskReport(
         event_id=event.event_id,
         headline=event.headline,
@@ -122,7 +154,8 @@ def run_investigation(
         policy_reasons=evaluation.reasons if evaluation else [],
         policy_flags=evaluation.flags if evaluation else [],
         resolution_status=resolution.status.value if resolution else "RESOLVED",
-        used_fixture_data=bool(calc.used_fixture_data) if calc else portfolio.is_fixture,
+        used_fixture_data=used_fixture,
+        price_source_label=price_label,
         fallback_used=bool(resolved_judgment.fallback_used) if resolved_judgment else False,
         fallback_reason=resolved_judgment.fallback_reason if resolved_judgment else None,
         model_provider=resolved_judgment.provider if resolved_judgment else "unknown",

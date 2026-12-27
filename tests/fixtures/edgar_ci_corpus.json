@@ -1,5 +1,5 @@
 {
-  "description": "Committed real SEC EDGAR 10-K Item 1A excerpts (AAPL, TSLA) exported from local veridict-db for deterministic CI integration tests.",
+  "description": "Committed real SEC EDGAR 10-K Item 1A excerpts (AAPL, TSLA, NVDA, AMZN, GOOGL, META) exported from local veridict-db for deterministic CI integration tests.",
   "documents": [
     {
       "source_id": "sec:0000320193-26-000026",
@@ -133,6 +133,195 @@
           "section": "Item 1A. Risk Factors",
           "content": "We also rely on service providers, and similar incidents relating to their information technology systems could also have a material adverse effect on our business. There have been and may continue to be significant supply chain attacks. Our service providers, including our workforce management software provider, have been subject to ransomware and other security incidents, and we cannot guarantee that our or our service providers\u2019 systems have not been breached or that they do not contain exploitable defects, bugs, or vulnerabilities that could result in a security incident, or other disruption to, our or our service providers\u2019 systems. Our ability to monitor our service providers\u2019 security measures is limited, and, in any event, malicious third parties may be able to circumvent those security measures.",
           "metadata": {}
+        }
+      ]
+    },
+    {
+      "source_id": "sec:0001045810-26-000021",
+      "title": "NVIDIA CORP 10-K 2026-02-25 - Item 1A",
+      "source_type": "sec_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+      "published_at": "2026-02-25T00:00:00+00:00",
+      "metadata": {
+        "cik": "0001045810",
+        "form": "10-K",
+        "source": "SEC EDGAR",
+        "ticker": "NVDA",
+        "accession": "0001045810-26-000021",
+        "filed_date": "2026-02-25",
+        "retrieved_at": "2026-12-27T13:12:20.346628+00:00",
+        "raw_html_hash": "deabf466eb18dd441f173e33991cbe5a3565663af7c1de51c883259e12ee14ba",
+        "raw_content_hash": "deabf466eb18dd441f173e33991cbe5a3565663af7c1de51c883259e12ee14ba",
+        "ci_excerpt": true
+      },
+      "chunks": [
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "In February 2026, the USG granted a license that would allow us to ship small amounts of H200 products to specific China-based customers. To date, we have not generated any revenue under the H200 licensing program, and do not yet know whether any imports will be allowed into China. The license requires that the H200s go through an inspection process in the United States prior to any shipment to the customer. As a result, any H200 shipped under the new licensing program will be subject to a 25% tariff upon importation into the United States.\n\nThe recent rise in high-quality open-source foundation models is making advanced AI capabilities broadly accessible. Open-source AI is dependent on developer adoption and if deployed on our competitors\u2019 platforms, it could reduce demand for our products and services.\n\nWhile currently our supply chain is mainly concentrated in Asia, we are expanding into the U.S. and Latin America. These moves are expected to strengthen our supply chain, add resiliency and redundancy, and meet the growing demand for AI infrastructure. Our ability to increase manufacturing capabilities will depend on the local region's manufacturing ecosystem's capacity to ramp production supply to the required volume and on a timely basis.",
+          "metadata": {
+            "locator": "sec-1:p-4"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Macroeconomic factors, including\u202ftariffs, inflation, interest rate changes, capital market volatility, global supply chain constraints, and global economic and geopolitical developments, have direct and indirect impacts on our results of operations, particularly demand for our products. While difficult to isolate and quantify, these macroeconomic factors impact our supply chain and manufacturing costs, employee wages, costs for capital equipment, the value of our investments, revenue and competitive position. Our product and solution pricing generally does not fluctuate with short-term changes in our costs. Within our supply chain, we continuously manage product availability and costs with our vendors.\n\nRefer to \u201cItem 1A. Risk Factors \u2013 Risks Related to Regulatory, Legal, Our Stock and Other Matters\u201d for a further discussion of the potential impact of these factors on our business.\n\nRevenue for fiscal year 2026 was $215.9 billion, up 65% from a year ago.\n\nData Center revenue for fiscal year 2026 was up 68% from a year ago. The strong year-on-year growth was driven by the major platform shifts \u2013 accelerated computing and AI.",
+          "metadata": {
+            "locator": "sec-1:p-6"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Litigation, Investigation and Settlement Costs\n\nWe currently are, and will likely continue to be subject to claims, litigation, and other actions, including potential regulatory proceedings, involving patent and other intellectual property matters, taxes, labor and employment, competition and antitrust, commercial disputes, goods and services offered by us and by third parties, and other matters. There are many uncertainties associated with any litigation or investigation, and we cannot be certain that these actions or other third-party claims against us will be resolved without litigation, fines and/or substantial settlement payments or judgments. If information becomes available that causes us to determine that a loss in any of our pending litigation, investigations or settlements is probable, and we can reasonably estimate the loss associated with such events, we will record the loss. However, the actual liability in any such litigation or investigation may be materially different from our estimates, which could require us to record additional costs. If we determine that a loss is reasonably possible and the loss or range of loss can be estimated, we disclose the reasonably possible loss.",
+          "metadata": {
+            "locator": "sec-1:p-56"
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "sec:0001018724-26-000004",
+      "title": "AMAZON COM INC 10-K 2026-02-06 - Item 1A",
+      "source_type": "sec_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+      "published_at": "2026-02-06T00:00:00+00:00",
+      "metadata": {
+        "cik": "0001018724",
+        "form": "10-K",
+        "source": "SEC EDGAR",
+        "ticker": "AMZN",
+        "accession": "0001018724-26-000004",
+        "filed_date": "2026-02-06",
+        "retrieved_at": "2026-12-27T13:15:53.530702+00:00",
+        "raw_html_hash": "63cf9e7a020044bd26cff068ddc8a1d0e9edc3e78efb5861b6af1e8233b2cced",
+        "raw_content_hash": "63cf9e7a020044bd26cff068ddc8a1d0e9edc3e78efb5861b6af1e8233b2cced",
+        "ci_excerpt": true
+      },
+      "chunks": [
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Please carefully consider the following discussion of significant factors, events, and uncertainties that make an investment in our securities risky. The events and consequences discussed in these risk factors could, in circumstances we may or may not be able to accurately predict, recognize, or control, have a material adverse effect on our business, growth, reputation, prospects, financial condition, operating results (including components of our financial results), cash flows, liquidity, and stock price. These risk factors do not identify all risks that we face; our operations could also be affected by factors, events, or uncertainties that are not presently known to us or that we currently do not consider to present significant risks to our operations. In addition to the factors discussed in Item 7 of Part II, \u201cManagement\u2019s Discussion and Analysis of Financial Condition and Results of Operations,\u201d and in the risk factors below, global economic and geopolitical conditions and additional or unforeseen circumstances, developments, or events may give rise to or amplify many of the risks discussed below. Many of the risks discussed below also impact our customers, including third-party sellers, which could indirectly have a material adverse effect on us.",
+          "metadata": {
+            "locator": "sec-1:p-1"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Under some of our commercial agreements, we maintain the inventory of other companies, thereby increasing the complexity of tracking inventory and operating our fulfillment network. Our failure to adequately predict seller demand for storage or to properly handle such inventory or the inability of the other businesses on whose behalf we perform inventory fulfillment services to accurately forecast product demand may result in us being unable to secure sufficient storage space or to optimize our fulfillment network or cause other unexpected costs and other harm to our business and reputation.\n\nWe rely on a limited number of shipping companies to deliver inventory to us and completed orders to our customers. An inability to negotiate acceptable terms with these companies or performance problems, staffing limitations, or other difficulties experienced by these companies or by our own transportation systems, including as a result of labor market constraints and related costs, could negatively impact our operating results and customer experience. In addition, our ability to receive inbound inventory efficiently and ship completed orders to customers also may be negatively affected by natural or human-caused disasters (including public health crises) or extreme weather (including as a result of climate change), geopolitical events and security issues, labor or trade disputes, tariff policy changes, and similar events.\n\nWe Could Be Harmed by Data Loss or Other Security Incidents",
+          "metadata": {
+            "locator": "sec-1:p-24"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "for foreign transactions, additional risks related to the integration of operations across different cultures and languages, and the economic, political, and regulatory risks associated with specific countries.\n\nAs a result of future acquisitions or mergers, we might need to issue additional equity securities, spend our cash, or incur debt, contingent liabilities, or amortization expenses related to intangible assets, any of which could reduce our profitability and harm our business or only be available on unfavorable terms, if at all. In addition, valuations supporting our acquisitions and strategic investments could change rapidly. We could determine that such valuations have experienced impairments or other-than-temporary declines in fair value which could adversely impact our financial results.\n\nIn addition to risks described elsewhere in this Item 1A relating to fulfillment network and inventory optimization by us and third parties, we are exposed to significant inventory risks that may adversely affect our operating results as a result of seasonality, new product launches, rapid changes in product cycles and pricing (including as a result of tariff policy changes), defective merchandise, changes in customer demand and consumer spending patterns, changes in consumer tastes with respect to our products, spoilage, and other factors.",
+          "metadata": {
+            "locator": "sec-1:p-36"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "As an innovative company offering a wide range of consumer and business products and services around the world, we are regularly subject to actual and threatened claims, litigation, reviews, investigations, and other proceedings, including proceedings by governments and regulatory authorities, involving a wide range of issues, including patent and other intellectual property matters, taxes, labor and employment (including the characterization of delivery drivers), competition and antitrust, privacy, data use, data protection, data security, data localization, network security, consumer protection, commercial disputes, goods and services offered by us and by third parties (including artificial intelligence technologies and services), healthcare, and other matters. The number and scale of these proceedings have increased over time as our businesses have expanded in scope and geographic reach, as our products, services, and operations have become more complex and available to, and used by, more people, and as governments and regulatory authorities seek to regulate us on a pre-emptive basis. For example, we are litigating a number of matters alleging price fixing, monopolization, and consumer protection claims, including those brought by state attorneys general and the Federal Trade Commission. Any of these types of proceedings can have an adverse effect on us",
+          "metadata": {
+            "locator": "sec-1:p-46"
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "sec:0001652044-26-000018",
+      "title": "Alphabet Inc. 10-K 2026-02-05 - Item 1A",
+      "source_type": "sec_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+      "published_at": "2026-02-05T00:00:00+00:00",
+      "metadata": {
+        "cik": "0001652044",
+        "form": "10-K",
+        "source": "SEC EDGAR",
+        "ticker": "GOOGL",
+        "accession": "0001652044-26-000018",
+        "filed_date": "2026-02-05",
+        "retrieved_at": "2026-12-27T13:16:03.066196+00:00",
+        "raw_html_hash": "cad4d8456a05c1c40c65312047b3b0b3926a3c0dee2dd024facc6877ec09f8bb",
+        "raw_content_hash": "cad4d8456a05c1c40c65312047b3b0b3926a3c0dee2dd024facc6877ec09f8bb",
+        "ci_excerpt": true
+      },
+      "chunks": [
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "As of December 31, 2025, we provided backstops in the form of financial guarantees and credit derivatives with maximum potential amount of future payments of $5.7 billion and $16.9 billion, respectively. For additional information on credit derivatives and financial guarantees, see Note 3 and Note 10 of the Notes to Consolidated Financial Statements included in Item 8 of this Annual Report on Form 10-K.\n\nIn addition, we regularly enter into multi-year, non-cancellable power purchase agreements with third-party suppliers that do not include a minimum dollar commitment. The amounts to be paid under these agreements are based on the actual volumes to be generated and are not readily determinable.\n\nWe may experience increases in the costs associated with our purchase commitments and other contractual obligations as a result of ongoing developments surrounding international trade. For details on risks related to our manufacturing and supply chain and other risks, refer to Part 1, Item 1A, \"Risk Factors\" of this Annual Report on Form 10-K.",
+          "metadata": {
+            "locator": "sec-1:p-30"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "We evaluate, on a regular basis, developments in our legal matters that could affect the amount of liability that has been previously accrued, and the matters and related reasonably possible losses disclosed, and make adjustments as necessary. Significant judgment is required to determine both the likelihood and the estimated amount of a loss related to such matters. Until the final resolution of such matters, there may be an exposure to loss in excess of the amount recorded, and such amounts could be material.\n\nQUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK\n\nWe are exposed to financial market risks, including changes in foreign currency exchange rates, interest rates, and equity investment risks.\n\nWe transact business globally in multiple currencies. International revenues, foreign-denominated monetary assets and liabilities, and investments in foreign subsidiaries expose us to the risk of fluctuations in foreign exchange rates against the US dollar. Principal currency exposures include the Australian dollar, British pound, Canadian dollar, Euro, and Japanese yen.",
+          "metadata": {
+            "locator": "sec-1:p-37"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "We are subject to concentration of credit risk primarily from cash equivalents, marketable debt securities, derivative financial instruments, including foreign exchange contracts, accounts receivable, and convertible notes. We manage the concentration of our credit risk exposure through timely assessment of our counterparty creditworthiness, credit limits, and use of collateral management. Foreign exchange contracts are transacted with various financial institutions with high credit standing. Accounts receivable are typically unsecured and are derived from revenues earned from customers located around the world. We manage the concentration of our credit risk exposure by performing ongoing evaluations to determine customer credit and we limit the amount of credit we extend. We generally do not require collateral from our customers.\n\nWe invest excess cash primarily in asset-backed and mortgage-backed securities, corporate debt securities, government bonds, money market funds, and time deposits.\n\nWe classify all marketable debt securities that have effective maturities of three months or less from the date of purchase as cash equivalents and those with effective maturities of greater than three months as marketable securities. We determine the appropriate classification of our investments in marketable debt securities at the time of purchase and reevaluate such designation at each balance sheet date.",
+          "metadata": {
+            "locator": "sec-1:p-65"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Certain outstanding matters seek speculative, substantial, or indeterminate monetary amounts, substantial changes to our business practices and products, or structural remedies. Significant judgment is required to determine both the likelihood of there being a loss and the estimated amount of a loss related to such matters, and we may be unable to estimate the reasonably possible loss or range of losses. The outcomes of outstanding legal matters are inherently unpredictable and subject to significant uncertainties, and could, either individually or in aggregate, have a material adverse effect.\n\nWe expense legal fees in the period in which they are incurred.\n\nWe are subject to formal and informal inquiries and investigations as well as litigation on various competition matters by regulatory authorities and private parties in the US, Europe, and other jurisdictions globally, including the following:\n\nIn June 2017, the EC announced its decision that certain actions taken by Google relating to its display and ranking of shopping search results and ads infringed European antitrust laws and imposed a \u20ac\n\nbillion fine. In 2024, we made a cash payment of $\n\nIn July 2018, the EC announced its decision that certain provisions in Google's Android-related distribution agreements infringed European antitrust laws, imposed a \u20ac",
+          "metadata": {
+            "locator": "sec-1:p-110"
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "sec:0001628280-26-003942",
+      "title": "Meta Platforms, Inc. 10-K 2026-01-29 - Item 1A",
+      "source_type": "sec_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+      "published_at": "2026-01-29T00:00:00+00:00",
+      "metadata": {
+        "cik": "0001326801",
+        "form": "10-K",
+        "source": "SEC EDGAR",
+        "ticker": "META",
+        "accession": "0001628280-26-003942",
+        "filed_date": "2026-01-29",
+        "retrieved_at": "2026-12-27T13:17:56.357849+00:00",
+        "raw_html_hash": "70a37ee62cee650e4f21dca962716d9446b2bf8bbc76ca670cce86f5e320c7ee",
+        "raw_content_hash": "70a37ee62cee650e4f21dca962716d9446b2bf8bbc76ca670cce86f5e320c7ee",
+        "ci_excerpt": true
+      },
+      "chunks": [
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Certain factors may have a material adverse effect on our business, financial condition, and results of operations. You should consider carefully the risks and uncertainties described below, in addition to other information contained in this Annual Report on Form 10-K, including our consolidated financial statements and related notes. The risks and uncertainties described below are not the only ones we face. Additional risks and uncertainties that we are unaware of, or that we currently believe are not material, may also become important factors that adversely affect our business. If any of the following risks actually occurs, our business, financial condition, results of operations, and future prospects could be materially and adversely affected. In that event, the trading price of our Class A common stock could decline, and you could lose part or all of your investment.\n\nOur business is subject to a number of risks, including risks that may prevent us from achieving our business objectives or may adversely affect our business, financial condition, results of operations, cash flows, and prospects. These risks are discussed more fully below and include, but are not limited to, risks related to:\n\nour ability to add and retain users and maintain levels of user engagement with our products;\n\nthe loss of, or reduction in spending by, our marketers;",
+          "metadata": {
+            "locator": "sec-1:p-1"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "If we are unable to expand internationally and manage the complexity of our global operations successfully, our financial results could be adversely affected. We also may be required to or elect to cease or modify our operations or the offering of our products and services in certain regions, including as a result of the risks described above, which could adversely affect our business, user growth and engagement, and financial results.\n\nWe face design, manufacturing, and supply chain risks with respect to our consumer hardware products that, if not properly managed, could adversely impact our financial results.\n\nWe face a number of risks related to design, manufacturing, and supply chain management with respect to our consumer hardware products. For example, the consumer hardware products we sell from time to time have had, and in the future may have, quality issues resulting from the design or manufacture of the products, or from the software used in the products. Sometimes, these issues may be caused by components we purchase from other manufacturers or suppliers. Our brand and financial results could be adversely affected by any such quality issues, other failures to meet our customers' expectations, or findings of our consumer hardware products to be defective.",
+          "metadata": {
+            "locator": "sec-1:p-83"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "We rely on third parties to manufacture and manage the logistics of transporting and distributing our consumer hardware products, which subjects us to a number of risks. The manufacturing of our consumer hardware products depends on a small number of third parties, often with significant operations in a single region such as Asia. We have experienced, and may in the future experience, supply or labor shortages, strikes or other disruptions in logistics and the supply chain, which could result in shipping delays and negatively impact our operations, product development, and sales. We could be negatively affected if we are not able to engage third parties with the necessary capabilities or capacity on reasonable terms, or if those we engage with fail to meet their obligations (whether due to financial difficulties, manufacturing or supply constraints, or other reasons), or make adverse changes in the pricing or other material terms of such arrangements with them. The manufacturing, distribution, and sale of our consumer hardware products also may be negatively impacted by macroeconomic conditions, geopolitical challenges, trade disputes, or other actions by governments or non-state actors (including international conflicts, tariffs, sanctions, export controls, and other measures that restrict international trade) that subject us to supply shortages, increased costs, or supply chain or logistics disruptions.",
+          "metadata": {
+            "locator": "sec-1:p-84"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "trading activity in our share repurchase program; and\n\nother events or factors, including those resulting from war, incidents of terrorism, pandemics, and other disruptive external events, or responses to these events.\n\nIn addition, the stock markets have experienced extreme price and volume fluctuations that have affected and continue to affect the market prices of equity securities of many technology companies. We are currently subject to securities litigation in connection with our platform and user data practices and the misuse of certain data by a developer that shared such data with third parties in violation of our terms and policies; the disclosure of our earnings results for the second quarter of 2018; a former employee's allegations and release of internal company documents beginning in September 2021; and the disclosure of our earnings results for the fourth quarter of 2021. We may experience more such litigation following future periods of volatility. Any securities litigation could subject us to substantial costs, divert resources and the attention of management from our business, and adversely affect our business.\n\nThe dual class structure of our common stock has the effect of concentrating voting control with our CEO and certain other holders of our Class B common stock; this will limit or preclude your ability to influence corporate matters.",
+          "metadata": {
+            "locator": "sec-1:p-163"
+          }
         }
       ]
     }

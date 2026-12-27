@@ -317,6 +317,7 @@ class InvestigationService:
             "fallback_used": report.fallback_used,
             "fallback_reason": report.fallback_reason,
             "used_fixture_data": report.used_fixture_data,
+            "price_source_label": report.price_source_label,
             "policy_reasons": report.policy_reasons,
             "policy_flags": report.policy_flags,
             "evidence": report.evidence_provenance,

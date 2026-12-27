@@ -20,6 +20,9 @@ class Citation:
     locator: str | None = None
     content_hash: str | None = None
     url: str | None = None
+    source: str | None = None
+    source_type: str | None = None
+    published_at: str | None = None
 
 
 def escape_evidence_delimiter(text: str) -> str:
