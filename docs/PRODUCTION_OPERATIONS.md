@@ -2,9 +2,9 @@
 
 ## Local Dev vs. Production Separation
 - **Local dev (`docker-compose.yml`)**: Single `veridict-db` (`127.0.0.1:5432`, `896 MiB`, `1.0 CPU`, `64 PIDs`, `restart: "no"`, external `veridict_pgdata`). FastAPI runs directly via `uvicorn --host 127.0.0.1 --port 8000`.
-- **Production template (`docker-compose.prod.yml`)**: Internal private network (`no` host port `5432`), `read_only: true` + `tmpfs: /tmp`, `cap_drop: [ALL]`, `no-new-privileges`, `ssl=on`, required secrets (`:?`), `restart: unless-stopped`, `HEALTHCHECK`. Requires external TLS reverse proxy, KMS/secret manager, WAL archiving, and off-host backups.
+- **Production template (`docker-compose.prod.yml`)**: Internal private network (`no` host port `5432`), `read_only: true` + `tmpfs: /tmp`, `cap_drop: [ALL]`, `no-new-privileges`, required secrets (`:?`), `restart: unless-stopped`, `HEALTHCHECK`. TLS (`ssl=on`) is intentionally omitted on the default isolated private Docker network because no certificates are mounted; mount certs and enable `ssl=on` across untrusted hosts. Requires external TLS reverse proxy, KMS/secret manager, WAL archiving, and off-host backups.
 
-## Initial Service Level Objectives (Targets)
+## Initial Service Level Objectives (Design Targets — Not Measured SLAs)
 - API availability (`/ready`): `99.5%` (single-host staging) / `99.9%` (HA production).
 - `/health` latency p95: `< 50 ms` (zero DB/ML).
 - Cached warm API read p95: `< 250 ms`.
