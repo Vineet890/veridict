@@ -1,5 +1,5 @@
 {
-  "description": "Committed real SEC EDGAR 10-K Item 1A excerpts (AAPL, TSLA, NVDA, AMZN, GOOGL, META) exported from local veridict-db for deterministic CI integration tests.",
+  "description": "Committed real SEC EDGAR 10-K Item 1A excerpts (AAPL, TSLA, NVDA, AMZN, GOOGL, META, MSFT, JPM) exported from local veridict-db for deterministic CI integration tests.",
   "documents": [
     {
       "source_id": "sec:0000320193-26-000026",
@@ -321,6 +321,97 @@
           "content": "trading activity in our share repurchase program; and\n\nother events or factors, including those resulting from war, incidents of terrorism, pandemics, and other disruptive external events, or responses to these events.\n\nIn addition, the stock markets have experienced extreme price and volume fluctuations that have affected and continue to affect the market prices of equity securities of many technology companies. We are currently subject to securities litigation in connection with our platform and user data practices and the misuse of certain data by a developer that shared such data with third parties in violation of our terms and policies; the disclosure of our earnings results for the second quarter of 2018; a former employee's allegations and release of internal company documents beginning in September 2021; and the disclosure of our earnings results for the fourth quarter of 2021. We may experience more such litigation following future periods of volatility. Any securities litigation could subject us to substantial costs, divert resources and the attention of management from our business, and adversely affect our business.\n\nThe dual class structure of our common stock has the effect of concentrating voting control with our CEO and certain other holders of our Class B common stock; this will limit or preclude your ability to influence corporate matters.",
           "metadata": {
             "locator": "sec-1:p-163"
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "sec:0001628280-26-008131",
+      "title": "JPMORGAN CHASE & CO 10-K 2026-02-13 - Item 1A",
+      "source_type": "sec_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm",
+      "published_at": "2026-02-13T00:00:00+00:00",
+      "metadata": {
+        "cik": "0000019617",
+        "form": "10-K",
+        "source": "SEC EDGAR",
+        "ticker": "JPM",
+        "accession": "0001628280-26-008131",
+        "filed_date": "2026-02-13",
+        "retrieved_at": "2026-12-27T13:36:37.885871+00:00",
+        "raw_html_hash": "2affe0f1fd04df51ce008a9c16fb524a7e519186d8e743a8734e844ff284acc6",
+        "raw_content_hash": "2affe0f1fd04df51ce008a9c16fb524a7e519186d8e743a8734e844ff284acc6",
+        "ci_excerpt": true
+      },
+      "chunks": [
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "risks, including the impact of extensive supervision and regulation, as well as changes to or in the application, interpretation or enforcement of applicable law or executive branch actions, on JPMorganChase\u2019s business and operations; the ways in which differences in regulatory implementation in different jurisdictions or with respect to certain competitors could negatively impact JPMorganChase\u2019s business; the ways in which governmental policies that discourage or penalize business relationships with certain industries, or require specific business practices, could negatively affect JPMorganChase's businesses; the penalties and other repercussions that JPMorganChase could face when resolving litigation or investigations by governmental authorities; the ways in which less predictable legal and regulatory frameworks in certain jurisdictions could negatively impact JPMorganChase\u2019s operations and financial results; and the losses that security holders and other unsecured creditors will absorb if JPMorganChase were to enter into a resolution.\n\nrisks, including the potential negative effects on JPMorganChase\u2019s businesses due to economic uncertainty resulting from political developments.",
+          "metadata": {
+            "locator": "sec-1:p-2"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "risks, including risks associated with JPMorganChase\u2019s dependence on its operational systems and its employees, as well as the systems and employees of acquired businesses and external parties; the harm that could be caused by a successful cyber attack affecting JPMorganChase or by other extraordinary events; the adverse effects of failing to identify and address operational risks associated with the introduction of or changes to products, services and delivery platforms or technologies, as well as risks related to data management processes; risks related to safeguarding personal information; potential adverse effects of failing to comply with applicable standards for the oversight of vendors and other service providers; and risks associated with JPMorganChase\u2019s risk management framework and control environment, its models and estimations and associated judgments used in its stress testing and financial statements, and controls over disclosure and financial reporting.\n\nrisks, including the damage to JPMorganChase\u2019s competitive standing that could result from ineffective business strategies; risks associated with the significant competition that JPMorganChase faces; and the potential adverse impacts of climate change on JPMorganChase\u2019s business and operations and those of its clients and customers.\n\nrisks, including the negative impact that could result from misconduct of JPMorganChase\u2019s employees.",
+          "metadata": {
+            "locator": "sec-1:p-4"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "JPMorganChase\u2019s interconnectivity with clients, customers and other external parties continues to expand, which increases the risk of failure or cyber attacks with respect to the systems of those parties. Any systems failure, security breach, or human error or misconduct that affects clients, customers or external parties could require JPMorganChase to take steps to protect the integrity of its own operational systems or to safeguard confidential information, including restricting the access of its customers to their accounts. These actions could increase JPMorganChase\u2019s operational costs and potentially diminish customer satisfaction and confidence in JPMorganChase.\n\nFurthermore, the widespread interconnectivity among financial institutions, clearing banks, CCPs, payments processors, financial technology companies, securities exchanges, clearing houses, financial messaging networks and other financial market infrastructures increases the risk that the disruption of an operational system involving one entity could cause industry-wide operational disruptions that could materially affect JPMorganChase\u2019s ability to conduct business. In addition, the risks associated with the disruption of an operational system of a third-party could be exacerbated if the services provided by that system are widely used by market participants.",
+          "metadata": {
+            "locator": "sec-1:p-56"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Both physical risks and transition risks associated with climate change could negatively impact JPMorganChase and its clients and customers. Physical risks include the increased frequency or severity of acute weather events and shifting climate patterns, which may lead to lower asset values, increased insurance costs, and business and supply chain disruptions. Transition risks, including evolving regulatory requirements, carbon taxes and the adoption of new technologies to support lower-carbon operations, may increase compliance and operational costs, contribute to commodity price volatility and impact the profitability of clients and customers that are adapting to a low-carbon economy. Any of these impacts could have a negative effect on the financial condition of JPMorganChase, the financial condition or creditworthiness of JPMorganChase\u2019s clients and customers, JPMorganChase\u2019s exposure to affected companies and markets, or the effectiveness of JPMorganChase\u2019s existing business strategy.\n\nConduct failure by JPMorganChase employees could trigger litigation and regulatory actions and harm JPMorganChase\u2019s reputation.",
+          "metadata": {
+            "locator": "sec-1:p-86"
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "sec:0001193125-26-323660",
+      "title": "MICROSOFT CORP 10-K 2026-07-29 - Item 1A",
+      "source_type": "sec_10k",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+      "published_at": "2026-07-29T00:00:00+00:00",
+      "metadata": {
+        "cik": "0000789019",
+        "form": "10-K",
+        "source": "SEC EDGAR",
+        "ticker": "MSFT",
+        "accession": "0001193125-26-323660",
+        "filed_date": "2026-07-29",
+        "retrieved_at": "2026-12-27T13:41:45.095296+00:00",
+        "raw_html_hash": "9f7fea676503076ff12739d90429c4d884fcb782d3be1385254af879e8c59e4f",
+        "raw_content_hash": "9f7fea676503076ff12739d90429c4d884fcb782d3be1385254af879e8c59e4f",
+        "ci_excerpt": true
+      },
+      "chunks": [
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "In addition to infrastructure, other products such as XBOX consoles, Surface devices, and other hardware are similarly subject to supply chain challenges and disruptions, resulting in shortages which could adversely affect our business, operations, financial condition, and results of operations.\n\nWe may experience outages, disruptions, or capacity constraints if we fail to maintain and operate adequate infrastructure or secure the resources necessary to support it.\n\nMaintaining, securing, and operating our infrastructure requires that we maintain an Internet connectivity infrastructure and storage and compute capacity that is robust, resilient, and reliable within competitive, economic, and regulatory constraints that continue to evolve. The cost or availability of critical resources necessary to support our infrastructure, including power, networking supplies, servers, graphics processing units, and other components, could be adversely affected by a variety of factors, including supply chain and energy issues, evolving environmental or other regulations, and geopolitical disruptions.",
+          "metadata": {
+            "locator": "sec-1:p-43"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "The volatility of U.S. tariffs has triggered economic uncertainty and could impact cloud and devices supply chain cost competitiveness. The potential replacement of the rescinded AI Diffusion Rule, expanded export license conditions, and other potential AI-related rulemakings could adversely affect Microsoft\u2019s business, strategy, and operations. Periods of intense diplomatic or armed conflict, such as the conflicts in Ukraine and the Middle East could continue to result in (1) new and rapidly evolving sanctions and trade restrictions, which may impair trade with sanctioned individuals and countries, and (2) negative impacts to regional trade ecosystems among our customers, partners, and us.\nLegislative and regulatory actions related to cybersecurity may increase the costs associated with developing, implementing, or securing our products and services. The legal and regulatory environment in this area is complex and continues to evolve across multiple jurisdictions. As a result, there is considerable uncertainty regarding both current and future compliance obligations. This uncertainty increases the risk that we may incur additional operational costs, face regulatory enforcement actions, or encounter challenges in the development and deployment of our products.",
+          "metadata": {
+            "locator": "sec-1:p-51"
+          }
+        },
+        {
+          "section": "Item 1A. Risk Factors",
+          "content": "Abrupt political change, terrorist activity, and armed conflict, such as the conflicts in Ukraine and the Middle East, pose economic and other risks, which may negatively impact our ability to sell to and collect from customers, increase our operating costs, or otherwise disrupt our operations in markets both directly and indirectly impacted by such events. These conditions also may add uncertainty to the timing and budget for technology investment decisions by our customers and may cause supply chain disruptions. Geopolitical change may result in changing regulatory systems and requirements and market interventions that could impact our operating strategies, access to national, regional, and global markets, hiring, and profitability. Geopolitical instability may lead to sanctions and impact our ability to do business in some markets or with some public-sector customers. Any of these changes could adversely affect our results of operations. Changes in geopolitical conditions also increase the security risks described elsewhere in these risk factors.",
+          "metadata": {
+            "locator": "sec-1:p-66"
           }
         }
       ]
