@@ -22,12 +22,12 @@ from packages.db.repository import stats
 load_dotenv()
 
 SEC_ALLOWED_HOSTS = frozenset({"data.sec.gov", "www.sec.gov"})
-ITEM_START = re.compile(r"item\s*1a[\.\s]*risk\s+factors", re.IGNORECASE)
+ITEM_START = re.compile(r"item\s*1a[\.\s]*r\s*i\s*s\s*k\s+f\s*a\s*c\s*t\s*o\s*r\s*s", re.IGNORECASE)
 ITEM_END = re.compile(r"item\s*1b[\.\s]|item\s*2[\.\s]", re.IGNORECASE)
 COMPANIES = {"AAPL": "320193", "TSLA": "1318605"}
 
-_MAX_META_BYTES = 2 * 1024 * 1024
-_MAX_TICKERS_BYTES = 2 * 1024 * 1024
+_MAX_META_BYTES = 8 * 1024 * 1024
+_MAX_TICKERS_BYTES = 4 * 1024 * 1024
 _MAX_FILING_BYTES = 20 * 1024 * 1024
 _MIN_REQUEST_INTERVAL_S = 0.55  # <= 2 req/s, polite under SEC 10 req/s fair-access limit
 COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -175,6 +175,10 @@ def extract_risk_factors(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
+    # Unwrap inline tags so split words like "RIS<span>K</span> FACTORS" in
+    # EDGAR XBRL filings (e.g. MSFT 10-K) do not break heading regexes.
+    for tag in soup.find_all(["span", "font", "b", "i", "strong", "em", "u"]):
+        tag.unwrap()
 
     text = soup.get_text(separator="\n")
     text = re.sub(r"[ \t\u00a0]+", " ", text)
