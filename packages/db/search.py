@@ -2,10 +2,37 @@
 
 from __future__ import annotations
 
+import re
+
 from packages.core.embeddings import MODEL_NAME, embed_query
 from packages.db.connection import pooled_connection
 
 EXCLUDED_SOURCE_TYPES = ["fixture", "test"]
+_LEXICAL_STOPWORDS = frozenset({
+    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+    "has", "have", "had", "not", "but", "into", "over", "after", "amid", "says",
+    "will", "would", "could", "should", "about", "more", "than", "new",
+})
+
+
+def build_or_tsquery(query: str) -> str | None:
+    """Build a safe OR-joined PostgreSQL tsquery string from a headline.
+
+    Avoids websearch_to_tsquery's default AND semantics where one extra word
+    in a news headline drops all matching 10-K chunks.
+    """
+    tokens = []
+    seen = set()
+    for raw in re.findall(r"[A-Za-z0-9]{2,}", query.lower()):
+        if raw in _LEXICAL_STOPWORDS or raw in seen:
+            continue
+        seen.add(raw)
+        tokens.append(raw)
+        if len(tokens) >= 16:
+            break
+    if not tokens:
+        return None
+    return " | ".join(tokens)
 
 VECTOR_SQL = """
     SELECT c.id, c.content, c.section, c.document_id, c.content_hash,
@@ -27,10 +54,10 @@ LEXICAL_SQL = """
            c.embedding_model, c.metadata AS chunk_metadata,
            d.source_id, d.title, d.source_type, d.url, d.published_at, d.ingested_at,
            d.metadata,
-           ts_rank(c.content_tsv, websearch_to_tsquery('english', %(q)s)) AS score
+           ts_rank_cd(c.content_tsv, to_tsquery('english', %(q)s)) AS score
     FROM chunks c
     JOIN documents d ON d.id = c.document_id
-    WHERE c.content_tsv @@ websearch_to_tsquery('english', %(q)s)
+    WHERE c.content_tsv @@ to_tsquery('english', %(q)s)
       AND (%(ticker)s::text IS NULL OR d.metadata->>'ticker' = %(ticker)s)
       AND NOT (d.source_type = ANY(%(excluded)s))
     ORDER BY score DESC
@@ -84,8 +111,11 @@ def lexical_search(
     conn=None,
 ) -> list[dict]:
     bounded = max(1, min(limit, 50))
+    tsq = build_or_tsquery(query)
+    if tsq is None:
+        return []
     params = {
-        "q": query,
+        "q": tsq,
         "ticker": ticker,
         "limit": bounded,
         "excluded": EXCLUDED_SOURCE_TYPES,

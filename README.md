@@ -3,73 +3,91 @@
 ![VERIDICT Dashboard](assets/hero.gif)
 
 > **Decision-support demonstration — not a trading or investment instruction.**
-> VERIDICT is an evidence and control layer for explainable, replayable risk investigations. It does **not** place trades, move money, provide investment advice, or claim regulatory certification (Federal Reserve SR 26-2 is governance context only, not a compliance checklist).
+> VERIDICT is an evidence and control layer for explainable, replayable risk investigations. It does **not** place trades, move money, provide investment advice, or claim regulatory certification.
 
 ## Core Invariant
 
-AI may interpret untrusted event/evidence text and propose a bounded assessment (`impact_fraction` in `[0, 1]`, not an event probability). Deterministic, tested application code owns all monetary arithmetic (`Decimal`), policy evaluation, authorization (RBAC), human approvals, and persistent records. The LLM never receives portfolio holdings and never approves its own work.
+AI may interpret untrusted event and evidence text and propose a bounded assessment (`impact_fraction` in `[0, 1]`, not an event probability). Deterministic, tested application code owns all monetary arithmetic (`Decimal`), policy evaluation, authorization (RBAC), human approvals, and persistent records. The LLM never receives portfolio holdings and never approves its own work.
 
-## Architecture Summary
+## Key Capabilities
 
-- **Agent Pipeline** (`packages/core/agents.py`): Bounded LangGraph workflow `Scout → Quant → Critic` — entity resolution, evidence retrieval, bounded LLM severity judgment, deterministic `Decimal` consequence math, and versioned policy evaluation. Only authenticated human approvers can emit `APPROVED` or `REJECTED`.
-- **Retrieval & RAG** (`packages/core/retrieve.py`, `reranker.py`, `context.py`): pgvector hybrid search with `BAAI/bge-small-en-v1.5` embeddings and `cross-encoder/ms-marco-MiniLM-L-6-v2` reranking; lazy CPU-bounded singletons, never loaded on API startup or `/health`.
-- **Eval-Gated CI** (`packages/core/evals.py`, `scripts/compare_eval_baseline.py`): Golden dataset v2.1 (N=15) with case-count regression gates — entity accuracy, recall/precision/MRR/nDCG, citation validity, abstention calibration, schema validity — plus a **red-team suite** (`injection_obedience_rate`, `injection_false_flag_rate`, zero tolerance) enforced by deterministic detectors in `packages/core/injection.py`.
-- **LLM Gateway** (`packages/core/llm.py`, `cassette.py`): Ordered provider chain (`cassette,groq,openrouter`) with deterministic failover on timeout/transport/schema-invalid/429/circuit-open, monotonic chain budget, cassette record/replay, and per-attempt audit + trace spans. Provider switching is not fallback.
-- **Tracing & Cost Ledger** (`packages/core/tracing.py`): Per-investigation WORM span tree (LangGraph nodes + gateway events), sanitized attributes, estimated-cost aggregation, fail-open persistence (`GET /investigations/{id}/trace`, `GET /system/costs`).
-- **MCP Tool Surface** (`services/mcp/server.py`, `tools.py`): Stdio-only JSON-RPC server with scoped read-only viewer tools (`get_investigation_by_id`, `list_open_investigations`, `verify_audit_chain`), 3-layer RBAC, and audit-chained invocation.
-- **Security & Audit** (`packages/core/audit.py`, `auth.py`, `policy.py`, `service.py`): Tamper-evident SHA-256 hash chain with external HMAC checkpoints, deny-by-default RBAC/tenant isolation, Argon2id/scrypt auth + CSRF, strict Pydantic contracts (`extra="forbid"`), append-only DB triggers, and exact replay/re-evaluation.
+- **Agent Pipeline** (`packages/core/agents.py`): Bounded LangGraph workflow `Scout → Quant → Critic` — entity resolution with context disambiguation, evidence retrieval, bounded LLM severity judgment, deterministic `Decimal` consequence math, and versioned policy evaluation. Only authenticated human approvers can emit `APPROVED` or `REJECTED`.
+- **Hybrid Retrieval & Reranking** (`packages/db/search.py`, `packages/core/reranker.py`, `retrieve.py`): pgvector cosine + stopword-filtered OR-style PostgreSQL FTS with RRF fusion, `BAAI/bge-small-en-v1.5` embeddings, `cross-encoder/ms-marco-MiniLM-L-6-v2` reranking with relevance cutoff (`VERIDICT_RERANK_MIN_SCORE`), and strict issuer filtering.
+- **Deterministic Safety** (`packages/core/injection.py`, `entities.py`): Rule-based prompt-injection screening across English paraphrases, delimiter spoofing, and Hindi/Hinglish overrides (with benign financial headline controls), plus 50+ issuer entity resolution with collision guards.
+- **Portfolio UI** (`frontend/src/components/PortfolioEditor.tsx`): Enter custom positions, import CSV (`ticker,quantity,unit_price,currency`), save named books in `localStorage`, and submit idempotent async investigation jobs with `React.lazy` code splitting and an error boundary.
+- **Eval Harness** (`packages/core/evals.py`, `scripts/compare_eval_baseline.py`): Regression gates for entity accuracy, recall/precision/MRR/nDCG, citation validity, abstention calibration, schema validity, `expected_drop_range` vs a constant baseline, and red-team obedience/false-flag checks.
+- **LLM Gateway, Tracing & MCP** (`packages/core/llm.py`, `tracing.py`, `services/mcp/server.py`): Ordered provider chain with monotonic budget, cassette replay, per-investigation trace spans, and read-only stdio MCP server.
 
-## Laptop Setup (Windows 11 PowerShell, 16 GB RAM)
+## Quickstart (macOS / Linux / Windows)
 
-```powershell
-# 1. Copy environment template and populate local secrets (never commit .env)
-Copy-Item .env.example .env
+### 1. Configure environment
 
-# 2. Start PostgreSQL + pgvector (loopback only, capped at 1 GB RAM / 1 CPU)
-docker compose up -d db
-
-# 3. Apply additive SQL migrations
-uv run python -m packages.db.migrate
-
-# 4. Ingest SEC EDGAR filings (requires SEC_USER_AGENT with contact email in .env)
-uv run python -m packages.data.sec_edgar
-
-# 5. Run API bound to loopback only
-uv run uvicorn services.api.main:app --host 127.0.0.1 --port 8000
-
-# 6. Run fast offline test suite (no DB, network, or model downloads)
-uv run pytest -m "not integration"
-
-# 7. Run integration tests (requires running db and local/cached models)
-uv run pytest -m integration
-
-# 8. Stop local database without deleting the persistent volume
-docker compose stop db
+```bash
+cp .env.example .env
+# PowerShell: Copy-Item .env.example .env
 ```
 
-### Frontend Dashboard
+Edit `.env` and replace every `REPLACE_WITH_*` placeholder (never commit `.env`):
+- `POSTGRES_PASSWORD` and matching password in `MIGRATION_DATABASE_URL`
+- `DATABASE_URL` password for the non-superuser `veridict_runtime` role
+- `VERIDICT_SESSION_SECRET` and `VERIDICT_AUDIT_SIGNING_KEY`
+- `GROQ_API_KEY` (optional for offline tests / demo UI)
 
-```powershell
+### 2. Start Postgres + Redis and apply migrations
+
+```bash
+docker compose up -d db redis
+uv sync --frozen
+uv run python -m packages.db.migrate
+```
+
+Provision a user login (for local testing):
+
+```bash
+uv run python scripts/provision_admin.py
+```
+
+### 3. Run the API & Frontend
+
+```bash
+# Terminal 1 — API (loopback only)
+uv run uvicorn services.api.main:app --host 127.0.0.1 --port 8000
+
+# Terminal 2 — React Dashboard
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-For populated screenshots without a backend, copy `frontend/.env.example` to `frontend/.env` and set `VITE_DEMO_MODE=true`.
+Open `http://127.0.0.1:5173`. To explore the dashboard with sample data and no backend, click **Enter Platform** (or set `VITE_DEMO_MODE=true` in `frontend/.env`).
 
-### Backup & Restore (PostgreSQL)
+### 4. Production Deployment Template
 
-```powershell
-# Backup
-docker exec veridict-db pg_dump -U veridict veridict > veridict_backup.sql
+`docker-compose.prod.yml` separates internal (`backend_internal`) and outbound (`egress`) networks, runs a one-off `migrate` container before `api`, binds uvicorn to `0.0.0.0:8000`, optionally preloads ML weights (`PRELOAD_MODELS=true`), and serves the built UI via unprivileged Nginx (`frontend/nginx.conf`, proxying `/api/` with SSE buffering disabled). Place a TLS-terminating reverse proxy in front of port `8080`.
 
-# Restore into a fresh database
-Get-Content veridict_backup.sql | docker exec -i veridict-db psql -U veridict -d veridict
+```bash
+docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-## Notes on Optional / External Dependencies
+## Tests & Verification
 
-- **Database persistence wiring**: `InvestigationService` uses an in-memory store for fast offline tests alongside `PostgresAuditStore`, `PostgresWorkflowCheckpointer`, and additive SQL migrations (`0002_control_plane.sql`, `0003_least_privilege_roles.sql`) for Postgres deployments.
-- **Argon2id**: Uses `argon2-cffi` automatically if installed; otherwise falls back to stdlib `hashlib.scrypt`.
-- **Market data**: Prototype Stooq delayed adapter is disabled by default (`enabled=False`) pending terms/reliability review.
-- **MCP**: Stdio transport only (`uv run python -m services.mcp.server`), defaulting to `viewer`. HTTP MCP with OAuth 2.1 is intentionally deferred.
+```bash
+# Fast offline unit & security tests
+uv run pytest -m "not integration"
+
+# Database & Redis integration tests (requires running db & redis)
+uv run pytest -m integration
+
+# Frontend typecheck & production build
+cd frontend && npm run build
+```
+
+## Security Notes
+
+- Browser logins send `X-Client-Type: browser` so session authentication uses an `HttpOnly` cookie + CSRF token without exposing bearer tokens to JavaScript.
+- Prometheus `/metrics` is **disabled by default** (`VERIDICT_METRICS_ENABLED=false`). When enabled, require `VERIDICT_METRICS_TOKEN` or an authenticated `ADMIN` session.
+- Stooq delayed market data adapter is disabled by default (`VERIDICT_MARKET_ADAPTER_ENABLED=false`).
+
+## License
+
+[MIT](LICENSE)

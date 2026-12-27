@@ -5,7 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OMP_NUM_THREADS=2 \
     MKL_NUM_THREADS=2 \
     OPENBLAS_NUM_THREADS=1 \
-    TOKENIZERS_PARALLELISM=false
+    TOKENIZERS_PARALLELISM=false \
+    HF_HOME=/app/.cache/huggingface \
+    VERIDICT_HOST=0.0.0.0 \
+    VERIDICT_PORT=8000
 
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
@@ -22,14 +25,24 @@ RUN pip install --no-cache-dir uv \
               /usr/local/lib/python3.13/ensurepip* \
               /usr/local/bin/pip*
 
+# Optional build-time weight cache so read-only / restricted runtime containers
+# do not attempt Hugging Face downloads on first request.
+ARG PRELOAD_MODELS=false
+RUN mkdir -p /app/.cache/huggingface \
+    && if [ "$PRELOAD_MODELS" = "true" ]; then \
+         uv run --no-sync python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('BAAI/bge-small-en-v1.5'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"; \
+       fi \
+    && chown -R veridict:veridict /app/.cache
+
 COPY packages ./packages
 COPY services ./services
 COPY migrations ./migrations
+COPY scripts ./scripts
 
 USER veridict
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"VERIDICT_PORT\", \"8000\")}/health', timeout=3)" || exit 1
 
-CMD ["uv", "run", "--no-sync", "uvicorn", "services.api.main:app", "--host", "127.0.0.1", "--port", "8000"]
+CMD ["sh", "-c", "exec uv run --no-sync uvicorn services.api.main:app --host ${VERIDICT_HOST:-0.0.0.0} --port ${VERIDICT_PORT:-8000}"]

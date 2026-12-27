@@ -20,14 +20,74 @@ jobs:
         run: uv run python -m compileall -q packages services tests
       - name: Run offline unit & security tests
         run: uv run pytest -m "not integration"
-      - name: Validate SQL migrations exist
+      - name: Validate SQL migrations exist and are ordered
         run: |
-          test -f migrations/0001_init.sql
-          test -f migrations/0002_control_plane.sql
-          test -f migrations/0003_least_privilege_roles.sql
-          test -f migrations/0004_sessions.sql
-          test -f migrations/0005_security_hardening.sql
-          test -f migrations/0006_enterprise_foundation.sql
+          uv run python -c "
+          from pathlib import Path
+          import re, sys
+          files = sorted(Path('migrations').glob('*.sql'))
+          assert len(files) >= 10, f'expected >=10 migrations, got {len(files)}'
+          nums = [int(re.match(r'^(\d+)_', f.name).group(1)) for f in files]
+          assert nums == list(range(1, len(files) + 1)), f'gap in migrations: {nums}'
+          print('Validated migrations:', [f.name for f in files])
+          "
+
+  backend-integration:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: veridict
+          POSTGRES_USER: veridict_admin
+          POSTGRES_PASSWORD: ci_ephemeral_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U veridict_admin -d veridict"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=3s
+          --health-retries=5
+    env:
+      MIGRATION_DATABASE_URL: postgresql://veridict_admin:ci_ephemeral_password@127.0.0.1:5432/veridict
+      DATABASE_URL: postgresql://veridict_runtime:ci_runtime_password@127.0.0.1:5432/veridict
+      VERIDICT_REDIS_URL: redis://127.0.0.1:6379
+      VERIDICT_REDIS_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v5.3.1
+      - name: Install Python dependencies (locked)
+        run: uv sync --frozen
+      - name: Apply all SQL migrations to blank database
+        run: uv run python -m packages.db.migrate
+      - name: Provision non-superuser runtime role
+        run: |
+          uv run python -c "
+          import os, psycopg
+          with psycopg.connect(os.environ['MIGRATION_DATABASE_URL'], autocommit=True) as conn:
+              with conn.cursor() as cur:
+                  cur.execute(\"\"\"
+                      DO \$\$
+                      BEGIN
+                          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'veridict_runtime') THEN
+                              CREATE ROLE veridict_runtime LOGIN PASSWORD 'ci_runtime_password' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                          END IF;
+                      END \$\$;
+                  \"\"\")
+                  cur.execute('GRANT veridict_app TO veridict_runtime')
+          "
+      - name: Run database & Redis integration tests
+        # Exclude tests requiring pre-ingested SEC corpus or Hugging Face model downloads.
+        run: uv run pytest -m integration -k "not (test_ingest or test_reranker or test_vector_store_search or test_search)"
 
   eval-regression:
     runs-on: ubuntu-latest
@@ -77,11 +137,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Python lint (ruff)
-        run: uvx ruff check packages services tests
+        run: uvx ruff check packages services tests scripts
       - name: Python SAST (bandit)
         run: uvx bandit -r packages services -ll
-      - name: Python dependency audit (pip-audit)
-        run: uvx pip-audit --strict --progress-spinner off
+      - name: Python dependency audit (pip-audit on locked export)
+        run: |
+          uv export --frozen --no-hashes --no-emit-project -o /tmp/requirements-audit.txt
+          # Upstream-unfixed as of 2026-12-27 (latest PyPI releases: orjson 3.13.0 via
+          # langgraph-sdk, pillow 13.0.0 dev-only for scripts/make_hero_gif.py).
+          # Mirrors trivy --ignore-unfixed; remove each ID as soon as a fix ships.
+          uvx pip-audit -r /tmp/requirements-audit.txt --no-deps --disable-pip --strict --progress-spinner off \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
 
   frontend-check:
     runs-on: ubuntu-latest

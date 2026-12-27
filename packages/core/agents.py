@@ -118,9 +118,15 @@ def _news_scout_impl(state: InvestigationState) -> dict:
                     seen_hashes.add(fp)
                     hits.append(hit)
 
-        if not hits and resolution.status != ResolutionStatus.UNRESOLVED:
+        if not hits and resolution.resolution_kind == "macro":
+            # Macro events may fall back only to untagged/macro documents — never
+            # drop the issuer filter to pull another company's filing.
             found, _, _ = retrieve_evidence(event.headline, top_k=3)
-            hits.extend(found)
+            for hit in found:
+                hit_ticker = str((hit.get("metadata") or {}).get("ticker") or "").upper()
+                if hit_ticker and hit_ticker not in {t.upper() for t in tickers}:
+                    continue
+                hits.append(hit)
 
         block, citations = assemble_context(hits)
         return {

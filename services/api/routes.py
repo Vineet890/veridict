@@ -47,8 +47,9 @@ class InvestigationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     headline: str = Field(min_length=1, max_length=500)
     asset_class: str = Field(default="Equities", min_length=1, max_length=64)
-    portfolio_name: str = Field(default="Demo Book", min_length=1, max_length=128)
+    portfolio_name: str = Field(default="Portfolio", min_length=1, max_length=128)
     positions: list[Position] = Field(default_factory=list, max_length=200)
+    is_fixture: bool = False
     idempotency_key: str | None = Field(default=None, max_length=128)
     policy_version: str | None = Field(default=None, max_length=64)
 
@@ -176,6 +177,15 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict:
         secure=(settings.env == "production"),
         max_age=settings.session_ttl_seconds,
     )
+    # Browser clients authenticate solely via the HttpOnly cookie + CSRF token
+    # so session tokens are never exposed to JavaScript.
+    if request.headers.get("x-client-type", "").strip().lower() == "browser":
+        return {
+            "token_type": "cookie",  # nosec B105 -- auth mode label, not a credential
+            "csrf_token": session.csrf_token,
+            "actor": session.actor.model_dump(mode="json"),
+            "disclaimer": DEMO_DISCLAIMER,
+        }
     return {
         "access_token": raw_token,
         "token_type": "bearer",  # nosec B105 -- RFC 6750 literal, not a credential
@@ -254,13 +264,14 @@ def create_investigation(
         portfolio = Portfolio(
             name=payload.portfolio_name,
             positions=payload.positions,
-            is_fixture=True,
+            is_fixture=payload.is_fixture,
         )
+        idem_key = payload.idempotency_key or request.headers.get("idempotency-key")
         record = service.run_and_store_investigation(
             actor,
             event,
             portfolio,
-            idempotency_key=payload.idempotency_key,
+            idempotency_key=idem_key,
             policy_version=payload.policy_version,
             correlation_id=getattr(request.state, "correlation_id", None),
         )
@@ -538,9 +549,13 @@ def submit_investigation_job(
         portfolio = Portfolio(
             name=payload.portfolio_name,
             positions=payload.positions,
-            is_fixture=True,
+            is_fixture=payload.is_fixture,
         )
-        dedupe_key = payload.idempotency_key or event.idempotency_key
+        dedupe_key = (
+            payload.idempotency_key
+            or request.headers.get("idempotency-key")
+            or event.idempotency_key
+        )
         corr_id = getattr(request.state, "correlation_id", None)
         job = service.jobs.submit(
             actor,

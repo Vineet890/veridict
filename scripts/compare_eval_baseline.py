@@ -141,7 +141,30 @@ def main() -> int:
         )
 
     print(f"\nGolden dataset version: {summary.get('dataset_version')} ({cases} cases)")
-    print(f"Eval report written to docs/eval_report.md")
+    impact_acc = summary.get("impact_range_accuracy")
+    impact_mae = summary.get("impact_mae_vs_mid")
+    base_mae = summary.get("baseline_mae_vs_mid")
+    print(
+        "Impact range accuracy: "
+        + ("n/a (unassessed)" if impact_acc is None else f"{impact_acc:.1%}")
+        + f" | unassessed: {summary.get('unassessed_impact_cases', 0)}"
+        + (
+            f" | MAE vs midpoint: {impact_mae:.4f} (baseline {base_mae:.4f})"
+            if impact_mae is not None and base_mae is not None
+            else ""
+        )
+    )
+    print("Eval report written to docs/eval_report.md")
+
+    # Enforce impact_range_accuracy when assessed impact predictions exist.
+    impact_failures = [
+        r["id"] for r in summary.get("results", []) if r.get("impact_in_range") is False
+    ]
+    if impact_failures:
+        regressions.append(
+            "- impact_range_accuracy: out-of-range prediction(s): "
+            + ", ".join(sorted(impact_failures))
+        )
 
     if regressions:
         print("::error::Eval regression gate failed")
