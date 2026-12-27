@@ -1,6 +1,6 @@
-# Separate PRODUCTION deployment template (do NOT use for local laptop dev).
-# Requires TLS-terminating reverse proxy, external KMS/secret manager, and
-# off-host encrypted backups + WORM checkpoint storage.
+# Production deployment template.
+# Put a TLS-terminating reverse proxy (Caddy/Traefik/ALB/Cloudflare) in front of
+# `frontend` (port 8080) and supply external secrets/backups/WORM checkpoint storage.
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -9,9 +9,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-    # No host port published in production; reachable only on internal backend network.
+    # No host port published in production; reachable only on backend_internal.
     expose:
       - "5432"
+    # Note: TLS (`ssl=on`) is intentionally omitted on the isolated private Docker
+    # network because no certificates are mounted by default. Mount certs and add
+    # ssl=on, ssl_cert_file, ssl_key_file when running across untrusted hosts.
     command:
       - "postgres"
       - "-c"
@@ -21,7 +24,7 @@ services:
       - "-c"
       - "work_mem=8MB"
       - "-c"
-      - "ssl=on"
+      - "maintenance_work_mem=64MB"
     cpus: 2.0
     mem_limit: 2048m
     pids_limit: 128
@@ -58,16 +61,39 @@ services:
       timeout: 3s
       retries: 5
 
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PRELOAD_MODELS: "false"
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set owner MIGRATION_DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?Set non-superuser runtime DATABASE_URL}
+    command: ["uv", "run", "--no-sync", "python", "-m", "packages.db.migrate"]
+    networks:
+      - backend_internal
+    security_opt:
+      - no-new-privileges:true
+
   api:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        PRELOAD_MODELS: "true"
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     read_only: true
     tmpfs:
       - /tmp
@@ -75,29 +101,63 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    expose:
+      - "8000"
     environment:
       VERIDICT_ENV: production
-      VERIDICT_HOST: 127.0.0.1
+      VERIDICT_HOST: 0.0.0.0
+      VERIDICT_PORT: "8000"
+      HF_HOME: /app/.cache/huggingface
+      TRANSFORMERS_OFFLINE: "1"
       DATABASE_URL: ${DATABASE_URL:?Set non-superuser runtime DATABASE_URL}
       VERIDICT_REDIS_URL: ${VERIDICT_REDIS_URL:-redis://redis:6379}
       VERIDICT_SESSION_SECRET: ${VERIDICT_SESSION_SECRET:?Set VERIDICT_SESSION_SECRET}
       VERIDICT_AUDIT_SIGNING_KEY: ${VERIDICT_AUDIT_SIGNING_KEY:?Set VERIDICT_AUDIT_SIGNING_KEY}
       GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY}
       VERIDICT_CORS_ORIGINS: ${VERIDICT_CORS_ORIGINS:?Set exact HTTPS CORS origins}
+      VERIDICT_METRICS_ENABLED: ${VERIDICT_METRICS_ENABLED:-false}
+      VERIDICT_METRICS_TOKEN: ${VERIDICT_METRICS_TOKEN:-}
     cpus: 2.0
     mem_limit: 1536m
     pids_limit: 64
     networks:
       - backend_internal
+      - egress
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_BIND_ADDR:-127.0.0.1}:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend_internal
+      - egress
+
 networks:
+  # Isolated network for DB and Redis (no internet access).
   backend_internal:
     internal: true
+  # Separate outbound-capable network for LLM / SEC EDGAR egress and reverse proxy ingress.
+  egress:
 
 volumes:
   veridict_prod_pgdata:
