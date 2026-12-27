@@ -137,10 +137,10 @@ def main() -> None:
         # --- 2. REAL PROCESS RESTART E2E + M-4 METADATA CHECK ---
         sub_env = {
             **os.environ,
-            "ARGUS_ENV": "development",
+            "VERIDICT_ENV": "development",
             "DATABASE_URL": temp_runtime_url,
-            "ARGUS_AUDIT_SIGNING_KEY": ext_key,
-            "ARGUS_AUDIT_SIGNING_KEY_ID": ext_key_id,
+            "VERIDICT_AUDIT_SIGNING_KEY": ext_key,
+            "VERIDICT_AUDIT_SIGNING_KEY_ID": ext_key_id,
             "HF_HUB_OFFLINE": "1",
         }
         sub_env.pop("MIGRATION_DATABASE_URL", None)

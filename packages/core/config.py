@@ -5,7 +5,6 @@ from __future__ import annotations
 import ipaddress
 import logging
 import os
-import warnings
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -23,39 +22,6 @@ REPORT_PATH = DOCS_DIR / "eval_report.md"
 DEMO_DISCLAIMER = (
     "Decision-support demonstration — not a trading or investment instruction."
 )
-
-_LEGACY_ENV_PREFIX = "ARGUS_"
-_ENV_PREFIX = "VERIDICT_"
-_ENV_WARNED: set[str] = set()
-
-
-def _apply_env_aliases() -> None:
-    """Deprecation window (one release): VERIDICT_* is canonical; ARGUS_*
-    is still honored by copying it into the VERIDICT_* slot with a warning.
-    Removal plan: delete this shim and the ARGUS_ branch in a follow-up
-    release once deployments have migrated (see docs/RENAME.md)."""
-    for key, value in list(os.environ.items()):
-        if not key.startswith(_LEGACY_ENV_PREFIX):
-            continue
-        new_key = _ENV_PREFIX + key[len(_LEGACY_ENV_PREFIX):]
-        if new_key in os.environ:
-            continue
-        os.environ[new_key] = value
-        if key not in _ENV_WARNED:
-            _ENV_WARNED.add(key)
-            warnings.warn(
-                f"{key} is deprecated; use {new_key} instead "
-                "(ARGUS_* env names are removed next release)",
-                DeprecationWarning,
-                stacklevel=2,
-            )
-            logging.getLogger("veridict.config").warning(
-                "deprecated env alias %s -> %s", key, new_key
-            )
-
-
-_apply_env_aliases()
-
 
 def _split_csv(value: str | None) -> list[str]:
     if not value:

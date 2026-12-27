@@ -60,8 +60,8 @@ def main() -> None:
 
         # Point DATABASE_URL strictly at the isolated temp database.
         os.environ["DATABASE_URL"] = e2e_url
-        os.environ["ARGUS_AUDIT_SIGNING_KEY"] = "e2e-external-signing-key-placeholder"
-        os.environ["ARGUS_AUDIT_SIGNING_KEY_ID"] = "e2e-key-1"
+        os.environ["VERIDICT_AUDIT_SIGNING_KEY"] = "e2e-external-signing-key-placeholder"
+        os.environ["VERIDICT_AUDIT_SIGNING_KEY_ID"] = "e2e-key-1"
 
         applied = migrate()
         print(f"E2E_MIGRATIONS_APPLIED: {applied}")

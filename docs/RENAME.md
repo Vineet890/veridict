@@ -7,11 +7,11 @@
 
 - `docs/engineering_logs/*`, dated decision history, git history — former name retained.
 - ~~Physical Postgres identifiers~~ — **migrated 2026-12-22** (see below). Historical engineering logs still reference `argus_*` names.
-- `.env` (local secrets file) — untouched; `ARGUS_*` names still work via fallback.
+- `.env` (local secrets file) — untouched; `VERIDICT_*` names are canonical.
 
-## Env deprecation window (one release)
+## Env shim (REMOVED)
 
-`packages/core/config.py` applies aliases at import: `VERIDICT_*` is canonical; `ARGUS_*` is copied into the `VERIDICT_*` slot with a `DeprecationWarning` + logged warning when the new name is unset. CI and `.env.example` use only `VERIDICT_*`. **Removal plan**: delete `_apply_env_aliases()` and the `ARGUS_` branch in the next release after deployments confirm `VERIDICT_*`.
+The one-release deprecation window is over: `_apply_env_aliases()` and all `ARGUS_*` fallback handling were deleted from `packages/core/config.py` (chore/shim-removal). `VERIDICT_*` is the only accepted prefix; `ARGUS_*` env vars are now ignored. `tools/verification/*` scripts were updated to emit `VERIDICT_*` names. Historical engineering logs still reference `ARGUS_*`.
 
 ## Physical migration (EXECUTED — chore/physical-migration)
 
