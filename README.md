@@ -20,7 +20,7 @@ AI may interpret untrusted event and evidence text and propose a bounded assessm
 
 ## Data Provenance (Honest Labeling)
 
-- **Real filings (`tools/ingest_edgar.py`)**: Multi-issuer SEC EDGAR 10-K Item 1A filings resolved via `company_tickers.json` (`<=2 req/s`, requires `SEC_USER_AGENT` with contact email), stored with accession, URL, filed date, and content hash.
+- **Real filings (`tools/ingest_edgar.py`)**: Multi-issuer SEC EDGAR 10-K Item 1A filings resolved via `company_tickers.json` (`<=2 req/s`, requires `SEC_USER_AGENT` with contact email), stored with accession, URL, filed date, and content hash. **Recognized ≠ loaded:** the entity registry recognizes **50+ issuers**, while the local corpus currently loads **8** (`AAPL`, `TSLA`, `NVDA`, `AMZN`, `GOOGL`, `META`, `MSFT`, `JPM` — `810` chunks). Unloaded issuers (e.g., `NKE`, `SBUX`, `BA`) deterministically `ABSTAIN`.
 - **Real news (`tools/ingest_news.py`)**: Free, terms-clean government feeds via `SafeRssNewsProvider` (`defusedxml`, host allowlist): Federal Reserve Press Releases RSS and SEC EDGAR 8-K Atom.
 - **User-provided prices**: Portfolio positions and typed prices in the UI are explicitly labeled **`user-provided (not market data)`**. Optional delayed Stooq quotes (`delayed quote (Stooq)`) remain **off by default** (`VERIDICT_MARKET_ADAPTER_ENABLED=false`).
 - **Demo & CI fixtures**: Clicking **Enter Platform** opens client-side sample data with zero `/api/events` calls. CI seeds real exported SEC excerpts (`tests/fixtures/edgar_ci_corpus.json`) so all `search`, `ingest`, `reranker`, and `vector` tests execute without live EDGAR/RSS network calls.

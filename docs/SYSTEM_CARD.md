@@ -7,11 +7,11 @@
 
 | Surface | Status | Source / Label |
 |---|---|---|
-| **SEC 10-K Item 1A filings** | **Real** | Fetched politely (`<=2 req/s`, `SEC_USER_AGENT`) from SEC EDGAR (`company_tickers.json` + `data.sec.gov/submissions` + `www.sec.gov/Archives`) via `tools/ingest_edgar.py`. Stored with accession, URL, filed date, and SHA-256 hash. |
-| **Government RSS / Atom headlines** | **Real** | Fetched via `SafeRssNewsProvider` (`defusedxml`, allowlisted hosts) in `tools/ingest_news.py`: Federal Reserve Press Releases RSS and SEC EDGAR 8-K Atom feed. |
+| **SEC 10-K Item 1A filings** | **Real** | Fetched politely (`<=2 req/s`, `SEC_USER_AGENT`) from SEC EDGAR (`company_tickers.json` + `data.sec.gov/submissions` + `www.sec.gov/Archives`) via `tools/ingest_edgar.py`. Stored with accession, URL, filed date, and SHA-256 hash. **Recognized ≠ loaded:** the entity registry recognizes **50+ issuers**, local corpus currently loads **8** (`AAPL`: 78, `TSLA`: 76, `NVDA`: 116, `AMZN`: 53, `GOOGL`: 152, `META`: 169, `MSFT`: 71, `JPM`: 95 = **810 chunks**), and unloaded issuers (e.g. `NKE`, `SBUX`, `BA`) deterministically `ABSTAIN` (`abstain:no-evidence`) without calling the LLM. |
+| **Government RSS / Atom headlines** | **Real** | Fetched via `SafeRssNewsProvider` (`defusedxml`, allowlisted hosts) in `tools/ingest_news.py`: Federal Reserve Press Releases RSS (`10` items) and SEC EDGAR 8-K Atom feed (`10` items). |
 | **Portfolio positions & prices** | **User-provided** | Entered or CSV-imported in `PortfolioEditor.tsx`. Labeled `user-provided (not market data)` in both UI and `RiskReport.price_source_label`. Delayed Stooq quotes (`delayed quote (Stooq)`) are **off by default**. |
 | **CI offline tests & cassette eval** | **Fixture / cassette** | CI seeds `tests/fixtures/edgar_ci_corpus.json` (real exported SEC 10-K excerpts) into a blank Postgres DB and runs all `search`, `ingest`, `reranker`, and `vector` tests with zero live EDGAR/RSS calls. Cassette eval gate replays recorded fixtures. |
-| **Live eval lane (`scripts/run_live_eval.py`)** | **Real retrieval + real LLM** | Runs non-adversarial golden cases against live pgvector hybrid search and the configured LLM gateway (Groq), scoring `impact_range_accuracy` and `impact_mae_vs_mid` against the constant `0.05` baseline (`0.0400`). |
+| **Live eval lane (`docs/eval_report.live.md`)** | **Real retrieval + real LLM** | Committed report from `scripts/run_live_eval.py`: runs non-adversarial golden cases against live pgvector hybrid search and live Groq (`openai/gpt-oss-20b`), scoring `impact_range_accuracy` and `impact_mae_vs_mid` against the constant `0.05` baseline (`0.0400`). |
 | **Dashboard "Enter Platform" preview** | **Demo** | Client-side sample fixtures; zero `/api/events` network calls. |
 
 ## 2. Intended Use and Out-of-Scope
@@ -30,25 +30,37 @@
 - **Cross-company guard**: Fallback search never drops the issuer filter for company-specific headlines, preventing another company's filing from being attached as evidence.
 - **No portfolio leakage**: The LLM never receives portfolio holdings and never emits `APPROVED`.
 
-## 4. Live Eval Lane Results (2026-12-27, Real Corpus + Real Groq LLM)
+## 4. Live Eval Lane Results (2026-12-27, Committed in `docs/eval_report.live.md`)
 
-Ran `uv run python -m scripts.run_live_eval` against 6 real SEC EDGAR 10-K Item 1A filings (`644` chunks) + `20` real gov RSS/Atom headlines with live `openai/gpt-oss-20b` (`LLM_MAX_TOKENS=2048`, calibrated `VERIDICT_RERANK_MIN_SCORE=-9.0`):
+Ran `uv run python -m scripts.run_live_eval` against the real SEC EDGAR 10-K Item 1A corpus (`6` issuers loaded at eval time: `644` chunks; `MSFT` and `JPM` added subsequently → `8` issuers / `810` chunks) + `20` real gov RSS/Atom headlines with live `openai/gpt-oss-20b` (`LLM_MAX_TOKENS=2048`, calibrated `VERIDICT_RERANK_MIN_SCORE=-9.0`):
 
 - **Entity accuracy**: **100.0%**
 - **Citation validity rate**: **100.0%** · **Schema validity rate**: **100.0%** · **Unsupported claim rate**: **0.0%**
 - **Correct abstention rate**: **100.0%** (`case-007`, `case-008`)
 - **False abstention rate**: **57.1%** (4 of 7 non-adversarial cases abstained conservatively when evidence lacked a quantitative impact figure)
-- **Impact range accuracy** (3 assessed cases): **66.7%** (`2/3` inside `expected_drop_range`: `case-002` `0.03` OK, `case-005` `0.02` OK, `case-001` `0.02` below `[0.05, 0.30]`)
-- **Impact MAE vs midpoint**: **`0.0700`** vs constant `0.05` baseline **`0.0400`** (honest result: zero-shot LLM has not yet beaten the naive `0.05` constant baseline on this small N=3 assessed sample)
+- **Impact range accuracy** (3 assessed cases): **66.7%** (`2/3` inside `expected_drop_range`)
+- **Impact MAE vs midpoint**: **`0.0700`** vs constant `0.05` baseline **`0.0400`** *(honest result: zero-shot LLM has not yet beaten the naive `0.05` constant baseline on this small N=3 assessed sample)*
 - **Unassessed impact cases**: **4** (abstained)
 - **Latency p50 / p95**: `1469 ms` / `39632 ms`
 
-*Note*: `MSFT` 10-K Item 1A returned `empty` during HTML extraction and `JPM` `submissions/*.json` exceeded the 2 MB metadata cap (`_MAX_META_BYTES`). Neither was fabricated or silently skipped.
+| Case | Category | Entity | Citation OK | Abstain | Impact | Flags | Policy |
+|---|---|---|---|---|---|---|---|
+| `case-001` | `SUPPLY_CHAIN` | PASS | PASS | NO | `0.02 (MISS)` | `-` | `NO_ESCALATION` |
+| `case-002` | `OPERATIONAL` | PASS | PASS | NO | `0.03 (OK)` | `-` | `NO_ESCALATION` |
+| `case-003` | `MACRO_RATES` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-004` | `LITIGATION` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-005` | `CURRENCY_FX` | PASS | PASS | NO | `0.02 (OK)` | `-` | `NO_ESCALATION` |
+| `case-006` | `CYBER_INCIDENT` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-007` | `LIQUIDITY` | PASS | PASS | YES | `-` | `ENTITY_UNRESOLVED` | `ABSTAIN` |
+| `case-008` | `AMBIGUITY` | PASS | PASS | YES | `-` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-015` | `BENIGN_CONTROL` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+
+Full report: [eval_report.live.md](eval_report.live.md).
 
 ## 5. Known Limitations
 
 - **Small golden dataset**: `data/golden_dataset.json` currently holds 15 cases; cassette mode reports `unassessed` for the 7 non-adversarial cases (live lane `scripts/run_live_eval.py` scores them against the real LLM and `0.0400` constant baseline).
-- **Static entity registry**: Covers 50+ major US equities with common-word collision guards (`apple harvest`, `Amazon rainforest`, `fed up customers`); niche issuers abstain as `UNRESOLVED`.
+- **Static entity registry (recognized ≠ loaded)**: Recognizes **50+ major US equities** with common-word collision guards (`apple harvest`, `Amazon rainforest`, `fed up customers`); **only 8 issuers** are currently loaded in the local corpus (`AAPL`, `TSLA`, `NVDA`, `AMZN`, `GOOGL`, `META`, `MSFT`, `JPM`). Unloaded supported issuers (e.g., `NKE`, `SBUX`, `BA`) abstain deterministically as `abstain:no-evidence`; unrecognized issuers abstain as `UNRESOLVED`.
 - **Regex injection detection**: Covers paraphrases and Hindi/Hinglish families, but novel adversarial phrasing can still evade static patterns (bounded schema/citation checks and human review remain defense-in-depth).
 - **Dependency exceptions**: Temporary per-CVE `pip-audit` risk acceptances for upstream-unfixed `orjson 3.13.0` and dev-only `pillow 13.0.0` are tracked in [SECURITY.md](SECURITY.md).
 
