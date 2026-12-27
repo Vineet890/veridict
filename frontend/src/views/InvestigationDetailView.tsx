@@ -159,6 +159,9 @@ export function InvestigationDetailView({
           <div className="metric-label">Estimated Exposure</div>
           <div className="metric-value text-[26px]">${inv.expected_loss}</div>
           <div className="metric-meta">{inv.loss_pct_of_portfolio}% of portfolio value</div>
+          <div className="mt-1 text-[11px] text-muted-foreground">
+            Prices: {inv.price_source_label || (inv.used_fixture_data ? "demo fixture" : "user-provided (not market data)")}
+          </div>
         </div>
         <div className="border-t border-border p-5 md:border-l md:border-t-0">
           <div className="metric-label">Assessment</div>
@@ -241,10 +244,20 @@ export function InvestigationDetailView({
                       <article key={ev.evidence_id} className="py-4 first:pt-1 last:pb-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-3">
                           <div>
-                            <span className="mono text-[11px] text-muted-foreground">
-                              {ev.evidence_id}
-                            </span>
-                            <h3 className="mt-1 text-[15px] font-semibold text-foreground">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="mono text-[11px] text-muted-foreground">
+                                {ev.evidence_id}
+                              </span>
+                              <Badge variant="outline" className="text-[10.5px]">
+                                {ev.source || (ev.source_id.startsWith("sec:") ? "SEC EDGAR" : ev.source_id.startsWith("rss:") ? "Government RSS" : "Indexed source")}
+                              </Badge>
+                              {(ev.filed_date || ev.published_at) && (
+                                <span className="mono text-[11px] text-muted-foreground">
+                                  {(ev.filed_date || ev.published_at || "").slice(0, 10)}
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="mt-1.5 text-[15px] font-semibold text-foreground">
                               {ev.title}
                             </h3>
                           </div>

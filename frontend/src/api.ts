@@ -10,6 +10,11 @@ export interface EvidenceProvenance {
   evidence_id: string;
   chunk_id: number | null;
   source_id: string;
+  source?: string | null;
+  source_type?: string | null;
+  published_at?: string | null;
+  filed_date?: string | null;
+  accession?: string | null;
   title: string;
   section: string | null;
   locator: string | null;
@@ -60,6 +65,7 @@ export interface InvestigationRecord {
   model_abstained: boolean;
   fallback_used: boolean;
   used_fixture_data: boolean;
+  price_source_label?: string | null;
   policy_reasons: string[];
   policy_flags: string[];
   evidence: EvidenceProvenance[];
@@ -91,6 +97,9 @@ export function normalizeInvestigation(item: InvestigationRecord): Investigation
     model_abstained: i.model_abstained ?? false,
     fallback_used: i.fallback_used ?? false,
     used_fixture_data: i.used_fixture_data ?? false,
+    price_source_label:
+      i.price_source_label ??
+      (i.used_fixture_data ? "demo fixture" : "user-provided (not market data)"),
     policy_reasons: i.policy_reasons ?? [],
     policy_flags: i.policy_flags ?? [],
     evidence: i.evidence ?? [],
