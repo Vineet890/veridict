@@ -57,9 +57,9 @@ export function ReasonModal({
       aria-modal="true"
       aria-labelledby="reason-modal-title"
     >
-      <div className="panel w-full max-w-[460px] rounded-[12px] overflow-hidden motion-view">
+      <div className="panel overscroll-contain w-full max-w-[460px] rounded-[12px] overflow-hidden motion-view">
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <h3 id="reason-modal-title" className="text-[15px] font-semibold">
+          <h3 id="reason-modal-title" className="text-[15px] font-medium">
             {title}
           </h3>
           <Button variant="ghost" size="icon" onClick={onCancel} aria-label="Close">
@@ -93,7 +93,7 @@ export function ReasonModal({
               {totalExposure && (
                 <div className="flex items-center justify-between border-t border-border bg-secondary/50 px-3.5 py-2 text-[12px]">
                   <span className="text-muted-foreground">Combined exposure</span>
-                  <span className="mono font-semibold text-foreground">
+                  <span className="mono font-medium text-foreground">
                     ${totalExposure}
                   </span>
                 </div>

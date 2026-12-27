@@ -14,7 +14,7 @@ export function FlowDiagram() {
         viewBox="0 0 460 360"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="flow-diagram h-auto w-full overflow-visible"
+        className="flow-diagram h-auto w-full"
       >
         {/* Subtle horizontal datum guides (architectural alignment, zero boxes) */}
         <line x1="0" y1="88" x2="460" y2="88" stroke="var(--border)" strokeWidth="1" strokeDasharray="2 6" />
@@ -159,27 +159,29 @@ export function FlowDiagram() {
           </text>
         </g>
 
-        {/* === POLICY GATE NODE (rotated diamond — institutional authority) === */}
-        <g>
+        {/* === POLICY GATE NODE (rotated diamond anchored via group) === */}
+        <g transform="translate(298 180)">
           <rect
-            x="284"
-            y="166"
+            x="-14"
+            y="-14"
             width="28"
             height="28"
-            transform="rotate(45 298 180)"
+            transform="rotate(45)"
             fill="var(--card)"
             stroke="var(--border-strong)"
             strokeWidth="1.25"
           />
           <rect
-            x="293.5"
-            y="175.5"
+            x="-4.5"
+            y="-4.5"
             width="9"
             height="9"
-            transform="rotate(45 298 180)"
+            transform="rotate(45)"
             fill="var(--signal)"
             className="node-breathe node-breathe-2"
           />
+        </g>
+        <g>
           <text x="298" y="138" textAnchor="middle" className="flow-label-strong">
             POLICY
           </text>

@@ -70,11 +70,11 @@ export function AuthView({
           <div className="surface-sheet rounded-[12px] p-8 sm:p-10">
             <div className="text-center">
               <VeridictMark size={28} className="mx-auto mb-5 text-foreground opacity-90 sm:hidden" />
-              <h1 className="font-display text-[38px] leading-[1.05] text-foreground">
-                Welcome back.
+              <h1 className="font-display text-[36px] leading-[1.08] text-foreground">
+                Sign in
               </h1>
-              <p className="mt-2.5 text-[13.5px] text-muted-foreground">
-                Sign in to access your workspace.
+              <p className="mt-2 text-[13.5px] text-muted-foreground">
+                Access your Veridict workspace
               </p>
             </div>
 
@@ -91,10 +91,12 @@ export function AuthView({
                 </label>
                 <Input
                   id="login-user"
+                  name="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
-                  placeholder="Enter your username"
+                  spellCheck={false}
+                  placeholder="name"
                   className="h-10"
                   required
                 />
@@ -127,7 +129,7 @@ export function AuthView({
               </div>
 
               <Button type="submit" size="lg" className="mt-2 h-10 w-full" disabled={submitting}>
-                {submitting ? "Signing in…" : "Continue"}
+                {submitting ? "Signing in…" : "Sign in"}
               </Button>
             </form>
 
@@ -136,7 +138,7 @@ export function AuthView({
                 <div className="w-full border-t border-border" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-card px-3 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+                <span className="bg-card px-3 text-[12px] text-muted-foreground">
                   or
                 </span>
               </div>

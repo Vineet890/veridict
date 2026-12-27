@@ -27,18 +27,15 @@ const METRICS = [
 
 const PILLARS = [
   {
-    index: "01",
-    title: "Grounded in primary filings.",
-    body: "Every risk assessment traces directly to indexed regulatory disclosures, exact section locators, and verifiable fingerprints.",
+    title: "Grounded in primary filings",
+    body: "Every risk assessment traces directly to indexed regulatory disclosures, exact section locators, and SHA-256 fingerprints.",
   },
   {
-    index: "02",
-    title: "Deterministic by design.",
+    title: "Deterministic by design",
     body: "Exposure calculations, policy thresholds, and escalations behave identically across every run and every review replay.",
   },
   {
-    index: "03",
-    title: "Built for human authority.",
+    title: "Built for human authority",
     body: "Analysts investigate while designated approvers sign off with written rationale. Nothing is approved automatically.",
   },
 ];
@@ -147,22 +144,16 @@ export function LandingView({
         <section className="mx-auto max-w-[1260px] px-6 pb-20 pt-16 sm:pt-24 lg:px-10 lg:pb-28">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-6">
-              <div className="hero-rise hero-rise-1 inline-flex items-center gap-2.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                <span className="pulse-dot size-1.5 rounded-full bg-signal" />
-                Institutional Risk Intelligence
-              </div>
-
-              <h1 className="hero-rise hero-rise-2 font-display mt-6 text-[52px] leading-[0.98] tracking-[-0.025em] text-foreground sm:text-[68px] lg:text-[78px]">
-                Clarity where risk <br className="hidden sm:block" />
-                <span className="italic">demands proof.</span>
+              <h1 className="hero-rise hero-rise-1 font-display text-[48px] leading-[1.0] tracking-[-0.025em] text-foreground sm:text-[64px] lg:text-[74px]">
+                Clarity where risk demands proof
               </h1>
 
-              <p className="hero-rise hero-rise-3 mt-7 max-w-[46ch] text-[16px] leading-[1.65] text-muted-foreground sm:text-[17.5px]">
-                Evidence-backed investigations, consistent exposure math, and
-                auditable human approvals for modern financial teams.
+              <p className="hero-rise hero-rise-2 mt-6 max-w-[44ch] text-[16px] leading-[1.6] text-muted-foreground sm:text-[17px]">
+                Evidence-backed investigations, deterministic exposure math, and
+                recorded human approvals tied directly to primary filings.
               </p>
 
-              <div className="hero-rise hero-rise-4 mt-10 flex flex-wrap items-center gap-3.5">
+              <div className="hero-rise hero-rise-3 mt-9 flex flex-wrap items-center gap-3">
                 <Button size="lg" onClick={onEnterDemo} className="h-11 px-7">
                   Enter Platform
                   <ArrowRight className="size-4" />
@@ -216,8 +207,8 @@ export function LandingView({
                       <th>Headline</th>
                       <th className="w-[92px]">Issuer</th>
                       <th className="w-[126px]">Status</th>
-                      <th className="w-[124px] text-right">Exposure</th>
-                      <th className="w-[126px] text-right">Date</th>
+                      <th className="w-[128px] text-right">Exposure</th>
+                      <th className="w-[128px] text-right">Date</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -238,7 +229,7 @@ export function LandingView({
                           <OutcomeBadge outcome={inv.outcome} />
                         </td>
                         <td className="num text-foreground">${inv.expected_loss}</td>
-                        <td className="num text-[12px] text-muted-foreground">
+                        <td className="num whitespace-nowrap text-[12px] text-muted-foreground">
                           {inv.created_at.slice(0, 10)}
                         </td>
                       </tr>
@@ -343,20 +334,18 @@ export function LandingView({
         <section id="principles" className="border-t border-border bg-card">
           <div className="mx-auto max-w-[1260px] px-6 py-28 lg:px-10 lg:py-36">
             <Reveal>
-              <div className="micro-label">Principles</div>
-              <h2 className="font-display mt-4 max-w-[18ch] text-[42px] leading-[1.05] text-foreground sm:text-[54px]">
-                Engineered for scrutiny, not spectacle.
+              <h2 className="font-display max-w-[18ch] text-[40px] leading-[1.06] text-foreground sm:text-[52px]">
+                Engineered for scrutiny, not spectacle
               </h2>
             </Reveal>
 
-            <div className="surface-sheet mt-14 grid grid-cols-1 divide-y divide-border overflow-hidden md:grid-cols-3 md:divide-x md:divide-y-0">
-              {PILLARS.map((p, i) => (
-                <Reveal key={p.index} delay={i * 90} className="p-8 lg:p-10">
-                  <div className="mono text-[11.5px] text-signal">{p.index}</div>
-                  <h3 className="font-display mt-5 text-[30px] leading-[1.1] text-foreground">
+            <div className="surface-sheet mt-12 grid grid-cols-1 divide-y divide-border overflow-hidden md:grid-cols-3 md:divide-x md:divide-y-0">
+              {PILLARS.map((p) => (
+                <Reveal key={p.title} className="p-8 lg:p-10">
+                  <h3 className="font-display text-[28px] leading-[1.12] text-foreground">
                     {p.title}
                   </h3>
-                  <p className="mt-4 text-[14.5px] leading-[1.68] text-muted-foreground">
+                  <p className="mt-4 text-[14.5px] leading-[1.65] text-muted-foreground">
                     {p.body}
                   </p>
                 </Reveal>
@@ -371,9 +360,8 @@ export function LandingView({
             <Reveal>
               <div className="flex flex-wrap items-end justify-between gap-6">
                 <div>
-                  <div className="micro-label">Verification</div>
-                  <h2 className="font-display mt-4 text-[42px] leading-[1.05] text-foreground sm:text-[54px]">
-                    Results measured, not promised.
+                  <h2 className="font-display text-[40px] leading-[1.06] text-foreground sm:text-[52px]">
+                    Results measured, not promised
                   </h2>
                 </div>
                 <div className="flex items-center gap-4">
@@ -396,7 +384,7 @@ export function LandingView({
                     className={`p-8 ${i % 2 === 1 ? "border-l border-border lg:border-l-0" : ""}`}
                   >
                     <div className="micro-label">{m.label}</div>
-                    <div className="font-display mt-3 text-[52px] leading-none text-foreground sm:text-[62px]">
+                    <div className="font-display mt-3 text-[44px] leading-none text-foreground sm:text-[52px]">
                       {m.value}
                     </div>
                     <div className="mt-3 text-[13px] text-muted-foreground">
@@ -444,12 +432,11 @@ export function LandingView({
         <section id="security" className="border-t border-border bg-card">
           <div className="mx-auto grid max-w-[1260px] grid-cols-1 gap-14 px-6 py-28 lg:grid-cols-12 lg:px-10 lg:py-36">
             <Reveal className="lg:col-span-5">
-              <div className="micro-label">Governance &amp; Security</div>
-              <h2 className="font-display mt-4 text-[42px] leading-[1.06] text-foreground sm:text-[50px]">
-                Control lives in the architecture.
+              <h2 className="font-display text-[40px] leading-[1.06] text-foreground sm:text-[48px]">
+                Control lives in the architecture
               </h2>
-              <p className="mt-5 text-[15px] leading-[1.68] text-muted-foreground">
-                Built so sensitive financial decisions remain traceable,
+              <p className="mt-5 text-[15px] leading-[1.65] text-muted-foreground">
+                Sensitive financial decisions remain traceable,
                 role-restricted, and strictly under human oversight.
               </p>
             </Reveal>
@@ -478,8 +465,8 @@ export function LandingView({
         <section className="border-t border-border bg-background">
           <Reveal className="mx-auto flex max-w-[720px] flex-col items-center px-6 py-32 text-center">
             <VeridictMark size={46} className="text-foreground" />
-            <h2 className="font-display mt-8 text-[46px] leading-[1.03] text-foreground sm:text-[62px]">
-              Built for decisions that endure scrutiny.
+            <h2 className="font-display mt-8 text-[44px] leading-[1.04] text-foreground sm:text-[58px]">
+              Built for decisions that endure scrutiny
             </h2>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-3.5">
               <Button size="lg" onClick={onEnterDemo} className="h-11 px-8">

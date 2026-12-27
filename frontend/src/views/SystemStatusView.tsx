@@ -83,7 +83,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
       {/* Single grounded KPI strip */}
       <div className="kpi-strip grid-cols-2 lg:grid-cols-4">
         <div className="p-5">
-          <div className="metric-label">Ledger Status</div>
+          <div className="metric-label">Ledger status</div>
           <div className="metric-value flex items-center gap-2 text-[22px] leading-8">
             {audit?.valid ? (
               <span className="inline-flex items-center gap-2 text-success">
@@ -104,7 +104,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
           </div>
         </div>
         <div className="border-l border-border p-5">
-          <div className="metric-label">Head Sequence</div>
+          <div className="metric-label">Head sequence</div>
           <div className="metric-value text-[26px]">
             {audit ? (audit.head_sequence ?? "—") : <Skeleton className="h-7 w-16" />}
           </div>
@@ -118,14 +118,14 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
           </div>
         </div>
         <div className="border-t border-border p-5 lg:border-l lg:border-t-0">
-          <div className="metric-label">Active Policy</div>
+          <div className="metric-label">Active policy</div>
           <div className="metric-value text-[26px]">
             {status ? status.active_policy_version : <Skeleton className="h-7 w-20" />}
           </div>
           <div className="metric-meta">Environment: {status?.env ?? "—"}</div>
         </div>
         <div className="border-l border-t border-border p-5 lg:border-t-0">
-          <div className="metric-label">Est. Usage Cost</div>
+          <div className="metric-label">Est. usage cost</div>
           <div className="metric-value text-[26px]">
             ${costs ? costs.total_cost_usd.toFixed(6) : "0.000000"}
           </div>
@@ -140,7 +140,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
           <div className="flex items-start gap-3 text-[13px] text-destructive">
             <ShieldAlert className="mt-0.5 size-4 shrink-0" />
             <div>
-              <div className="font-semibold">
+              <div className="font-medium">
                 Verification failed at sequence {audit.first_failing_sequence ?? "unknown"}
               </div>
               <p className="mt-1">{audit.error ?? "Digest mismatch detected."}</p>
@@ -155,7 +155,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
       {/* Live audit records horizontal rail */}
       <section className="surface-sheet p-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="micro-label text-foreground">Latest Ledger Records</h2>
+          <h2 className="micro-label text-foreground">Latest ledger records</h2>
           <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <span className="size-1.5 rounded-full bg-success" />
             {api.isDemoActive() ? "Sample records" : "Live ledger feed"}
@@ -163,9 +163,9 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
         </div>
 
         {events === null ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-5">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="space-y-2.5">
+              <div key={i} className="min-w-0 space-y-2.5">
                 <Skeleton className="h-3.5 w-3.5 rounded-full" />
                 <Skeleton className="w-16" />
                 <Skeleton className="w-28" />
@@ -187,20 +187,20 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
         ) : (
           <div
             key={sweepKey}
-            className="verify-sweep relative grid grid-cols-1 gap-8 sm:grid-cols-5 sm:gap-6"
+            className={`${sweepKey > 0 ? "verify-sweep " : ""}relative grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5`}
           >
-            <div className="pointer-events-none absolute left-0 right-0 top-[7px] hidden h-px bg-border sm:block" />
+            <div className="pointer-events-none absolute left-0 right-0 top-[7px] hidden h-px bg-border lg:block" />
             {events.map((block) => (
-              <div key={block.sequence} className="relative">
+              <div key={block.sequence} className="relative min-w-0">
                 <span className="block size-3.5 rounded-full border-2 border-card bg-success" />
-                <div className="mt-4 flex items-center justify-between mono text-[11px]">
+                <div className="mt-4 flex items-center justify-between gap-2 mono text-[11px]">
                   <span className="font-medium text-foreground">#{block.sequence}</span>
-                  <span className="text-success">Verified</span>
+                  <span className="shrink-0 text-success">Verified</span>
                 </div>
                 <div className="mt-1.5 truncate text-[13px] font-medium text-foreground">
                   {block.event_type}
                 </div>
-                <dl className="mono mt-2.5 space-y-1 text-[10.5px]">
+                <dl className="mono mt-2.5 space-y-1 text-[11px]">
                   <div className="flex justify-between gap-2">
                     <dt className="text-muted-foreground">prev</dt>
                     <dd className="truncate text-muted-foreground">
@@ -224,7 +224,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
       {/* Single grounded 3-column posture frame */}
       <section className="surface-sheet grid grid-cols-1 divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
         <div className="p-6">
-          <h2 className="micro-label mb-3 text-foreground">Platform Service</h2>
+          <h2 className="micro-label mb-3 text-foreground">Platform service</h2>
           <KVRow label="Name">Veridict</KVRow>
           <KVRow label="Version">{status?.version ?? "—"}</KVRow>
           <KVRow label="Policy">{status?.active_policy_version ?? "—"}</KVRow>
@@ -232,7 +232,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
         </div>
 
         <div className="p-6">
-          <h2 className="micro-label mb-3 text-foreground">Analysis Engines</h2>
+          <h2 className="micro-label mb-3 text-foreground">Analysis engines</h2>
           <KVRow label="Document index">
             <span className="inline-flex items-center gap-2">
               <span
@@ -258,7 +258,7 @@ export function SystemStatusView({ status, audit, costs, onRefresh }: Props) {
         </div>
 
         <div className="p-6">
-          <h2 className="micro-label mb-3 text-foreground">Audit Protection</h2>
+          <h2 className="micro-label mb-3 text-foreground">Audit protection</h2>
           <KVRow label="Integrity">Chained ledger</KVRow>
           <KVRow label="Checkpoint">
             <Badge variant={audit?.checkpoint_verified ? "success" : "warning"}>

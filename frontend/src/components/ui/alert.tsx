@@ -40,7 +40,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("col-start-2 font-semibold leading-tight", className)}
+      className={cn("col-start-2 font-medium leading-tight", className)}
       {...props}
     />
   );

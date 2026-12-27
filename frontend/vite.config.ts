@@ -10,6 +10,10 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    // Keep small @fontsource .woff2 subsets as separate files so strict CSP `font-src 'self'` never blocks data: URLs.
+    assetsInlineLimit: 0,
+  },
   server: {
     host: "127.0.0.1",
     port: 5173,

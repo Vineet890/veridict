@@ -94,6 +94,17 @@ function humanError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function getInitials(label: string): string {
+  const parts = label
+    .trim()
+    .split(/[._\-\s]+/)
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return label.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "U";
+}
+
 function useTheme(): ["light" | "dark", () => void] {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem("veridict-theme");
@@ -151,7 +162,7 @@ export default function App() {
   const [headline, setHeadline] = useState("");
   const [portfolioName, setPortfolioName] = useState(() => {
     const saved = loadSavedPortfolios();
-    return saved[0]?.name || "Institutional Book";
+    return saved[0]?.name || "Primary book";
   });
   const [positions, setPositions] = useState<PortfolioPosition[]>(() => {
     const saved = loadSavedPortfolios();
@@ -446,7 +457,7 @@ export default function App() {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3.5">
+      <nav className="flex-1 space-y-1 overflow-y-auto p-4">
         <div className="micro-label px-2.5 pb-2 pt-2">Workspace</div>
         <button
           className="nav-item"
@@ -492,8 +503,8 @@ export default function App() {
 
       <div className="border-t border-border p-4">
         <div className="flex items-center gap-2.5">
-          <div className="mono flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-[11px] font-semibold uppercase text-foreground">
-            {(actor.username || actor.actor_id).slice(0, 2)}
+          <div className="mono flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-[11px] font-medium uppercase text-foreground">
+            {getInitials(actor.username || actor.actor_id)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-medium text-foreground">

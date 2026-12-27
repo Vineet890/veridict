@@ -72,14 +72,14 @@ export function ApproverQueueView({
   }
 
   return (
-    <div className="workspace-main space-y-10">
+    <div className="workspace-main space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[42px] leading-none tracking-[-0.02em] text-foreground">
+          <h1 className="font-display text-[40px] leading-none tracking-[-0.02em] text-foreground">
             Approvals
           </h1>
-          <p className="mt-2.5 text-[13.5px] text-muted-foreground">
+          <p className="mt-2 text-[13px] text-muted-foreground">
             Human-gated sign-off queue · every decision is permanently recorded
           </p>
         </div>
@@ -88,10 +88,10 @@ export function ApproverQueueView({
       {/* Single grounded KPI strip */}
       <div className="kpi-strip grid-cols-2 lg:grid-cols-4">
         <div className="p-5">
-          <div className="metric-label">Pending Review</div>
+          <div className="metric-label">Pending review</div>
           <div className="metric-value text-[26px]">{pendingCount}</div>
           <div className="metric-meta flex items-center gap-1.5">
-            {pendingCount > 0 && <span className="pulse-dot size-1.5 rounded-full bg-signal" />}
+            {pendingCount > 0 && <span className="size-1.5 rounded-full bg-signal" />}
             Awaiting sign-off
           </div>
         </div>
@@ -106,7 +106,7 @@ export function ApproverQueueView({
           <div className="metric-meta">Recorded in ledger</div>
         </div>
         <div className="border-l border-t border-border p-5 lg:border-t-0">
-          <div className="metric-label">Your Access</div>
+          <div className="metric-label">Your access</div>
           <div className="metric-value text-[22px] leading-8">
             {canApprove ? "Approver" : "Read-only"}
           </div>
@@ -211,11 +211,11 @@ export function ApproverQueueView({
                     </th>
                     <th className="w-[88px]">Level</th>
                     <th>Investigation</th>
-                    <th className="w-[86px]">Issuer</th>
-                    <th className="w-[100px]">Owner</th>
+                    <th className="w-[88px]">Issuer</th>
+                    <th className="w-[96px]">Owner</th>
                     <th className="w-[120px]">Status</th>
-                    <th className="w-[116px] text-right">Exposure</th>
-                    <th className="w-[180px] text-right">Decision</th>
+                    <th className="w-[112px] text-right">Exposure</th>
+                    <th className="w-[176px] text-right">Decision</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -207,11 +207,12 @@ export function InvestigationsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
+              autoComplete="off"
               placeholder="Search headline or issuer…"
               className="pl-9"
               aria-label="Filter investigations"
@@ -227,14 +228,14 @@ export function InvestigationsView({
       {/* Single grounded KPI strip */}
       <div className="kpi-strip grid-cols-2 lg:grid-cols-4">
         <div className="p-5">
-          <div className="metric-label">In Review</div>
+          <div className="metric-label">In review</div>
           <div className="metric-value text-[26px]">{pendingCount}</div>
           <div className="metric-meta">
             {totalCount ? `${pendingCount} of ${totalCount} records` : "No records"}
           </div>
         </div>
         <div className="border-l border-border p-5">
-          <div className="metric-label">Estimated Exposure</div>
+          <div className="metric-label">Estimated exposure</div>
           <div className="metric-value text-[26px]">${totalLoss.toFixed(2)}</div>
           <div className="metric-meta">
             Across {totalCount} tracked record{totalCount === 1 ? "" : "s"}
@@ -248,7 +249,7 @@ export function InvestigationsView({
           </div>
         </div>
         <div className="border-l border-t border-border p-5 lg:border-t-0">
-          <div className="metric-label">Ledger Integrity</div>
+          <div className="metric-label">Ledger integrity</div>
           <div className="metric-value text-[26px]">
             {audit ? (audit.valid ? "Verified" : "Issue") : "—"}
           </div>
@@ -261,7 +262,7 @@ export function InvestigationsView({
       {/* ROW 2 — Balanced equal-height split (ZERO dead space under table!) */}
       <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-12">
         {/* Left: Table Sheet */}
-        <section className="surface-sheet flex flex-col overflow-hidden xl:col-span-8">
+        <section className="surface-sheet flex flex-col overflow-hidden xl:col-span-9">
           <div className="flex items-center justify-between gap-4 border-b border-border px-5">
             <div className="flex items-center gap-5 overflow-x-auto">
               {VIEW_TABS.map((t) => {
@@ -313,12 +314,12 @@ export function InvestigationsView({
             </div>
           ) : (
             <div className="flex-1 overflow-x-auto">
-              <table className="data-table min-w-[660px]">
+              <table className="data-table min-w-[700px]">
                 <thead>
                   <tr>
                     <th className="w-[84px]">
                       <button
-                        className="inline-flex cursor-pointer items-center gap-1 uppercase"
+                        className="inline-flex cursor-pointer items-center gap-1"
                         onClick={() => toggleSort("severity")}
                       >
                         Level {sortIcon("severity")}
@@ -326,16 +327,16 @@ export function InvestigationsView({
                     </th>
                     <th>
                       <button
-                        className="inline-flex cursor-pointer items-center gap-1 uppercase"
+                        className="inline-flex cursor-pointer items-center gap-1"
                         onClick={() => toggleSort("headline")}
                       >
                         Investigation {sortIcon("headline")}
                       </button>
                     </th>
-                    <th className="w-[82px]">Issuer</th>
+                    <th className="w-[80px]">Issuer</th>
                     <th className="w-[116px]">
                       <button
-                        className="inline-flex cursor-pointer items-center gap-1 uppercase"
+                        className="inline-flex cursor-pointer items-center gap-1"
                         onClick={() => toggleSort("outcome")}
                       >
                         Status {sortIcon("outcome")}
@@ -343,15 +344,15 @@ export function InvestigationsView({
                     </th>
                     <th className="w-[112px] text-right">
                       <button
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1 uppercase"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1"
                         onClick={() => toggleSort("loss")}
                       >
                         Exposure {sortIcon("loss")}
                       </button>
                     </th>
-                    <th className="w-[106px] text-right">
+                    <th className="w-[116px] text-right">
                       <button
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1 uppercase"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1"
                         onClick={() => toggleSort("created")}
                       >
                         Date {sortIcon("created")}
@@ -369,7 +370,7 @@ export function InvestigationsView({
                       <td>
                         <SeverityChip code={sev} />
                       </td>
-                      <td className="max-w-[300px]">
+                      <td className="max-w-[380px]">
                         <div className="line-clamp-1 font-medium text-foreground">
                           {item.headline}
                         </div>
@@ -400,7 +401,7 @@ export function InvestigationsView({
                           {item.loss_pct_of_portfolio}%
                         </div>
                       </td>
-                      <td className="num text-[12px] text-muted-foreground">
+                      <td className="num whitespace-nowrap text-[12px] text-muted-foreground">
                         {item.created_at.slice(0, 10)}
                       </td>
                     </tr>
@@ -412,7 +413,7 @@ export function InvestigationsView({
         </section>
 
         {/* Right: Matching-height grounded panel (Watchlist + Exposure by Severity) */}
-        <aside className="surface-sheet flex flex-col divide-y divide-border xl:col-span-4">
+        <aside className="surface-sheet flex flex-col divide-y divide-border xl:col-span-3">
           <div className="p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="micro-label text-foreground">Watchlist</h2>
@@ -424,8 +425,10 @@ export function InvestigationsView({
               <Input
                 value={newTicker}
                 onChange={(e) => setNewTicker(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
                 placeholder="Add ticker (e.g. NVDA)"
-                className="h-8 mono uppercase text-[12px]"
+                className="h-8 mono text-[12px]"
                 aria-label="Add issuer ticker to watchlist"
               />
               <Button type="submit" size="sm" variant="outline" className="px-2.5">
@@ -463,7 +466,7 @@ export function InvestigationsView({
           <div className="p-5 space-y-6">
             <div>
               <h2 className="micro-label mb-3.5 text-foreground">
-                Exposure by Severity
+                Exposure by severity
               </h2>
               <div className="space-y-3">
                 {lossBySev.map((d) => {
@@ -479,7 +482,7 @@ export function InvestigationsView({
                           ${d.amount.toFixed(2)}
                         </span>
                       </div>
-                      <div className="h-[3px] w-full rounded-full bg-secondary">
+                      <div className="h-1 w-full rounded-full bg-secondary">
                         <div
                           className="h-full rounded-full"
                           style={{ width: `${pct}%`, background: meta.cssVar }}
@@ -492,7 +495,7 @@ export function InvestigationsView({
             </div>
 
             <div className="border-t border-border pt-5">
-              <h2 className="micro-label mb-3 text-foreground">By Status</h2>
+              <h2 className="micro-label mb-3 text-foreground">By status</h2>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[12px]">
                 {[
                   { label: "In review", count: pendingCount, cls: "text-signal" },
@@ -523,7 +526,7 @@ export function InvestigationsView({
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         <section className="surface-sheet p-5 lg:col-span-7">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="micro-label text-foreground">Latest Indexed Filings</h2>
+            <h2 className="micro-label text-foreground">Latest indexed filings</h2>
             <span className="mono text-[11px] text-muted-foreground">
               Primary disclosures
             </span>
@@ -569,9 +572,9 @@ export function InvestigationsView({
         <section className="surface-sheet flex flex-col justify-between p-5 lg:col-span-5">
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="micro-label text-foreground">Control Plane Telemetry</h2>
+              <h2 className="micro-label text-foreground">Control plane telemetry</h2>
               <span className="inline-flex items-center gap-1.5 text-[11px] text-success">
-                <span className="pulse-dot size-1.5 rounded-full bg-success" />
+                <span className="size-1.5 rounded-full bg-success" />
                 Operational
               </span>
             </div>

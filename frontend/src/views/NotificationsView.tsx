@@ -82,7 +82,7 @@ export function NotificationsBell({
       >
         <Bell />
         {unread > 0 && (
-          <span className="mono absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-signal px-1 text-[9.5px] font-semibold leading-none text-[#09090B]">
+          <span className="mono absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-signal px-1 text-[11px] font-medium leading-none text-signal-foreground">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -250,14 +250,14 @@ function NotificationsDrawer({
         onClick={onClose}
       />
       <aside
-        className="drawer-in flex h-full w-full max-w-[420px] flex-col border-l border-border bg-card shadow-[var(--shadow-window)]"
+        className="drawer-in flex h-full w-full max-w-[420px] flex-col overflow-hidden overscroll-contain border-l border-border bg-card shadow-[var(--shadow-window)]"
         role="dialog"
         aria-modal="true"
         aria-label="Notifications"
       >
         <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-border px-6">
           <div className="flex items-center gap-2.5">
-            <span className="text-[14px] font-semibold text-foreground">
+            <span className="text-[14px] font-medium text-foreground">
               Notifications
             </span>
             <span className="text-[11px] text-muted-foreground">

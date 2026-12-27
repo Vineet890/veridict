@@ -63,7 +63,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
       )}
 
       {error && (
-        <div className="border-l-2 border-destructive bg-destructive/6 px-4 py-3 text-[13px] text-destructive">
+        <div className="rounded-[8px] border border-destructive/30 bg-destructive/8 px-4 py-3 text-[13px] text-destructive">
           {error}
         </div>
       )}
@@ -121,7 +121,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                     <th className="w-[96px]">Status</th>
                     <th>Timeline</th>
                     <th className="w-[100px] text-right">Duration</th>
-                    <th className="w-[130px] text-right">Est. Cost</th>
+                    <th className="w-[128px] text-right">Est. cost</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -158,7 +158,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                           </Badge>
                         </td>
                         <td>
-                          <div className="h-[3px] w-full rounded-full bg-secondary">
+                          <div className="h-1 w-full rounded-full bg-secondary">
                             <div
                               className={`h-full rounded-full ${
                                 span.kind === "gateway" ? "bg-signal" : "bg-foreground/65"
