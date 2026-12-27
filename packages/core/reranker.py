@@ -26,10 +26,17 @@ def get_reranker() -> Any:
     return _reranker
 
 
-def rerank(query: str, hits: list[dict], top_k: int = 3) -> list[dict]:
+def rerank(
+    query: str,
+    hits: list[dict],
+    top_k: int = 3,
+    min_score: float | None = None,
+) -> list[dict]:
     if not hits:
         return []
-    pool_limit = get_settings().rerank_pool_size
+    cfg = get_settings()
+    pool_limit = cfg.rerank_pool_size
+    threshold = cfg.rerank_min_score if min_score is None else min_score
     bounded = hits[:pool_limit]
     pairs = [(query, hit["content"]) for hit in bounded]
 
@@ -37,7 +44,9 @@ def rerank(query: str, hits: list[dict], top_k: int = 3) -> list[dict]:
         scores = get_reranker().predict(pairs, show_progress_bar=False)
 
     scored = [
-        {**hit, "rerank_score": float(score)} for hit, score in zip(bounded, scores)
+        {**hit, "rerank_score": float(score)}
+        for hit, score in zip(bounded, scores)
+        if float(score) >= threshold
     ]
     scored.sort(key=lambda hit: hit["rerank_score"], reverse=True)
     return scored[:top_k]

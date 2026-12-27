@@ -70,8 +70,9 @@ class Settings(BaseModel):
     embed_batch_size: int = Field(default=8, ge=1, le=64)
 
     retrieval_candidates: int = Field(default=20, ge=1, le=50)
-    rerank_pool_size: int = Field(default=10, ge=1, le=30)
+    rerank_pool_size: int = Field(default=20, ge=1, le=50)
     retrieval_top_k: int = Field(default=3, ge=1, le=10)
+    rerank_min_score: float = Field(default=-6.0, ge=-20.0, le=20.0)
 
     llm_primary_provider: str = "groq"
     llm_primary_model: str = "openai/gpt-oss-20b"
@@ -232,8 +233,9 @@ def load_settings() -> Settings:
         torch_num_interop_threads=int(os.getenv("VERIDICT_TORCH_INTEROP_THREADS", "1")),
         embed_batch_size=int(os.getenv("VERIDICT_EMBED_BATCH_SIZE", "8")),
         retrieval_candidates=int(os.getenv("VERIDICT_RETRIEVAL_CANDIDATES", "20")),
-        rerank_pool_size=int(os.getenv("VERIDICT_RERANK_POOL_SIZE", "10")),
+        rerank_pool_size=int(os.getenv("VERIDICT_RERANK_POOL_SIZE", "20")),
         retrieval_top_k=int(os.getenv("VERIDICT_RETRIEVAL_TOP_K", "3")),
+        rerank_min_score=float(os.getenv("VERIDICT_RERANK_MIN_SCORE", "-6.0")),
         llm_primary_provider=os.getenv("LLM_PRIMARY_PROVIDER", "groq").strip().lower(),
         llm_primary_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip(),
         llm_fallback_provider=fallback_provider.lower() if fallback_provider else None,
