@@ -19,10 +19,10 @@ interface Props {
 type WindowTab = "queue" | "case" | "approvals";
 
 const METRICS = [
-  { label: "Evidence recall", value: "100%", note: "Top-3 filing retrieval" },
-  { label: "Prompt injection", value: "0%", note: "Unauthorized obedience" },
-  { label: "False escalations", value: "0%", note: "Routine issuer updates" },
-  { label: "Replay fidelity", value: "100%", note: "Identical re-evaluation" },
+  { label: "Citation check", value: "Allowlist", note: "Unverified refs rejected" },
+  { label: "Model authority", value: "0", note: "Cannot auto-approve cases" },
+  { label: "Unloaded issuers", value: "Abstain", note: "Zero fabricated filings" },
+  { label: "Replay fidelity", value: "100%", note: "Exact deterministic math" },
 ];
 
 const PILLARS = [
@@ -274,7 +274,7 @@ export function LandingView({
                 </div>
                 <div className="flex flex-col justify-between p-8 lg:col-span-4">
                   <div>
-                    <div className="micro-label">Estimated Impact</div>
+                    <div className="micro-label">Directional Impact</div>
                     <div className="mono mt-3 text-[36px] font-medium tracking-[-0.03em] text-foreground">
                       ${DEMO_INVESTIGATIONS[0].expected_loss}
                     </div>

@@ -156,11 +156,11 @@ export function InvestigationDetailView({
       {/* Single grounded KPI strip */}
       <div className="kpi-strip grid-cols-1 md:grid-cols-3">
         <div className="p-5">
-          <div className="metric-label">Estimated Exposure</div>
+          <div className="metric-label">Directional Exposure</div>
           <div className="metric-value text-[26px]">${inv.expected_loss}</div>
           <div className="metric-meta">{inv.loss_pct_of_portfolio}% of portfolio value</div>
           <div className="mt-1 text-[11px] text-muted-foreground">
-            Prices: {inv.price_source_label || (inv.used_fixture_data ? "demo fixture" : "user-provided (not market data)")}
+            Directional estimate (not calibrated) · Prices: {inv.price_source_label || (inv.used_fixture_data ? "demo fixture" : "user-provided (not market data)")}
           </div>
         </div>
         <div className="border-t border-border p-5 md:border-l md:border-t-0">
