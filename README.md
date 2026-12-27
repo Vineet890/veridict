@@ -18,6 +18,14 @@ AI may interpret untrusted event and evidence text and propose a bounded assessm
 - **Eval Harness** (`packages/core/evals.py`, `scripts/compare_eval_baseline.py`): Regression gates for entity accuracy, recall/precision/MRR/nDCG, citation validity, abstention calibration, schema validity, `expected_drop_range` vs a constant baseline, and red-team obedience/false-flag checks.
 - **LLM Gateway, Tracing & MCP** (`packages/core/llm.py`, `tracing.py`, `services/mcp/server.py`): Ordered provider chain with monotonic budget, cassette replay, per-investigation trace spans, and read-only stdio MCP server.
 
+## Data Provenance (Honest Labeling)
+
+- **Real filings (`tools/ingest_edgar.py`)**: Multi-issuer SEC EDGAR 10-K Item 1A filings resolved via `company_tickers.json` (`<=2 req/s`, requires `SEC_USER_AGENT` with contact email), stored with accession, URL, filed date, and content hash.
+- **Real news (`tools/ingest_news.py`)**: Free, terms-clean government feeds via `SafeRssNewsProvider` (`defusedxml`, host allowlist): Federal Reserve Press Releases RSS and SEC EDGAR 8-K Atom.
+- **User-provided prices**: Portfolio positions and typed prices in the UI are explicitly labeled **`user-provided (not market data)`**. Optional delayed Stooq quotes (`delayed quote (Stooq)`) remain **off by default** (`VERIDICT_MARKET_ADAPTER_ENABLED=false`).
+- **Demo & CI fixtures**: Clicking **Enter Platform** opens client-side sample data with zero `/api/events` calls. CI seeds real exported SEC excerpts (`tests/fixtures/edgar_ci_corpus.json`) so all `search`, `ingest`, `reranker`, and `vector` tests execute without live EDGAR/RSS network calls.
+- **Abstain integrity**: Supported issuers with zero indexed filings abstain deterministically (`abstain:no-evidence`) without calling the LLM; fallback search never crosses issuers.
+
 ## Quickstart (macOS / Linux / Windows)
 
 ### 1. Configure environment
