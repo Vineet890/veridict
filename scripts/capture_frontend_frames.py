@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -46,7 +46,7 @@ def _wait(url: str, timeout: float = 30.0) -> None:
         try:
             if urllib.request.urlopen(url, timeout=2).status == 200:
                 return
-        except Exception:
+        except (urllib.error.URLError, TimeoutError, OSError):
             time.sleep(0.5)
     raise RuntimeError(f"server not up: {url}")
 
@@ -55,7 +55,7 @@ def _launch(pw):
     for channel in ("msedge", "chrome"):
         try:
             return pw.chromium.launch(channel=channel)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- try next installed browser channel
             continue
     sys.exit("STOP: no system browser channel (msedge/chrome).")
 
@@ -102,7 +102,9 @@ def main() -> None:
             # detail view
             try:
                 page.wait_for_selector("table tbody tr", timeout=25000)
-            except Exception:
+            except TimeoutError:
+                pass
+            except Exception:  # noqa: BLE001 -- Playwright timeout error
                 pass
             row = page.locator("table tbody tr").first
             if row.count():
@@ -132,7 +134,7 @@ def main() -> None:
         p2.wait_for_timeout(600)
         try:
             p2.wait_for_selector("table tbody tr", timeout=25000)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- Playwright timeout error
             pass
         row = p2.locator("table tbody tr").first
         if row.count():

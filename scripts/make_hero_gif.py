@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -46,7 +47,7 @@ def _wait_for_server(timeout: float = 30.0) -> None:
             with urllib.request.urlopen(f"{BASE_URL}/", timeout=2) as resp:
                 if resp.status == 200:
                     return
-        except Exception:
+        except (urllib.error.URLError, TimeoutError, OSError):
             time.sleep(0.5)
     raise RuntimeError(f"vite preview did not come up on {BASE_URL}")
 
