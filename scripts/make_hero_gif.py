@@ -74,11 +74,13 @@ def _capture_shots(page) -> list[Image.Image]:
         shots.append(Image.open(io.BytesIO(buf)).convert("RGB"))
         print(f"captured: {name}")
 
-    # (a) Investigations list with a row hovered (dark theme).
+    # (a) Landing -> sign-in (demo mode accepts any credentials) ->
+    # investigations list with a row hovered (dark theme).
     page.goto(BASE_URL, wait_until="networkidle")
+    page.get_by_role("button", name="Sign in").first.click()
     page.locator('input[autocomplete="username"]').fill("demo")
     page.locator('input[type="password"]').fill("demo-pass-123")
-    page.get_by_role("button", name="Sign In").click()
+    page.get_by_role("button", name="Continue", exact=True).click()
     row = page.locator("table tbody tr").first
     row.wait_for(state="visible")
     row.hover()
@@ -87,19 +89,19 @@ def _capture_shots(page) -> list[Image.Image]:
 
     # (b) Investigation detail showing cited evidence.
     row.click()
-    page.get_by_text("Cited Evidence").wait_for(state="visible")
+    page.get_by_text("Evidence (").wait_for(state="visible")
     page.wait_for_timeout(300)
     snap("investigation-detail")
 
-    # (c) Light theme after toggling (header's first icon button).
-    page.locator("header button").first.click()
+    # (c) Light theme after toggling (header theme button).
+    page.locator('button[aria-label="Toggle theme"]').click()
     page.locator("html:not(.dark)").wait_for(state="attached")
     page.wait_for_timeout(400)
     snap("light-theme-detail")
 
-    # (d) System & Audit view with VERIFIED badge.
-    page.get_by_role("button", name="System & Audit").click()
-    page.get_by_text("VERIFIED", exact=False).first.wait_for(state="visible")
+    # (d) Audit & System view with VERIFIED badge.
+    page.get_by_role("button", name="Audit").first.click()
+    page.get_by_text("Verified", exact=False).first.wait_for(state="visible")
     page.wait_for_timeout(300)
     snap("system-audit-verified")
 
