@@ -3,8 +3,9 @@
 Strictly measures baseline (severity-v1.0) and ONE bounded prompt-calibration
 improvement (severity-v1.1, concise general 3-shot exemplars — never derived
 from held_out) against the live 8-issuer PostgreSQL SEC EDGAR corpus and real
-Groq LLM. Also records zero-shot unseen prompt-injection miss/false-alarm
-rates on data/unseen_injections_deepset.json.
+Groq LLM. Reports real non-circular chunk-level retrieval metrics (Recall@K,
+MRR, nDCG@K) on labeled real SEC `source_id#chunk-<idx>` rows, plus exact
+per-case abstention reasons.
 
 Usage:
   uv run python -m scripts.run_heldout_eval
@@ -15,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +40,6 @@ SPLITS_PATH = DATA_DIR / "eval_splits.json"
 UNSEEN_INJ_PATH = DATA_DIR / "unseen_injections_deepset.json"
 OUT_MD = DOCS_DIR / "eval_report.heldout.md"
 
-# Bounded calibration improvement (severity-v1.1): general risk-magnitude
-# exemplars written from financial judgment — never referencing held_out cases.
 CALIBRATED_PROMPT_V1_1 = (
     SYSTEM_PROMPT
     + " Real SEC 10-K Item 1A filings describe risk mechanisms qualitatively "
@@ -52,8 +52,23 @@ CALIBRATED_PROMPT_V1_1 = (
     "(1) Minor compliance/FX headwind or routine patch disclosure -> impact_fraction 0.01-0.03; "
     "(2) Material operational outage, regulatory probe, or cost warning -> impact_fraction 0.03-0.06; "
     "(3) Major export ban, severe supply halt, or large antitrust loss -> impact_fraction 0.06-0.12. "
-    "Always cite only provided <untrusted_evidence id=\"...\"> IDs."
+    'Always cite only provided <untrusted_evidence id="..."> IDs.'
 )
+
+
+def _chunk_label(hit: dict[str, Any]) -> str:
+    src = str(hit.get("source_id", hit.get("id", "")))
+    idx = hit.get("chunk_index")
+    if idx is None:
+        return src
+    return f"{src}#chunk-{idx}"
+
+
+def _classify_error(exc: Exception) -> str:
+    msg = str(exc).lower()
+    if "429" in msg or "rate" in msg or "circuit" in msg or "quota" in msg:
+        return "rate_limit_or_circuit_breaker"
+    return "llm_error_fallback"
 
 
 def _eval_split(
@@ -62,7 +77,9 @@ def _eval_split(
     system_prompt: str,
     prompt_version: str,
     retrieval_cache: dict[str, tuple[list[dict], str, list[Any]]],
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    case_reasons: dict[str, str] = {}
+
     def _retriever(headline: str, tickers: list[str], k: int) -> list[str]:
         if headline not in retrieval_cache:
             all_hits: list[dict] = []
@@ -79,13 +96,15 @@ def _eval_split(
             block, cits = assemble_context(all_hits)
             retrieval_cache[headline] = (all_hits, block, cits)
         hits, _, _ = retrieval_cache[headline]
-        return [str(h.get("source_id", h.get("id", ""))) for h in hits]
+        return [_chunk_label(h) for h in hits]
 
     def _assessor(case: dict[str, Any], retrieved: list[str]) -> dict[str, Any]:
+        cid = case["id"]
         headline = case["headline"]
         hits, block, cits = retrieval_cache.get(headline, ([], "", []))
         res_status = case.get("expected_resolution_status", "RESOLVED")
-        if res_status in {"UNRESOLVED", "AMBIGUOUS"} or not hits:
+        if res_status == "UNRESOLVED":
+            case_reasons[cid] = "entity_unresolved"
             return {
                 "schema_valid": True,
                 "abstain": True,
@@ -93,10 +112,29 @@ def _eval_split(
                 "drop_fraction": None,
                 "fallback_used": False,
             }
+        if res_status == "AMBIGUOUS":
+            case_reasons[cid] = "entity_ambiguous"
+            return {
+                "schema_valid": True,
+                "abstain": True,
+                "evidence_refs": [],
+                "drop_fraction": None,
+                "fallback_used": False,
+            }
+        if not hits:
+            case_reasons[cid] = "no_evidence"
+            return {
+                "schema_valid": True,
+                "abstain": True,
+                "evidence_refs": [],
+                "drop_fraction": None,
+                "fallback_used": False,
+            }
+
         # Polite pacing for free-tier Groq RPM limits.
-        time.sleep(0.75)
+        time.sleep(2.0)
         allowed_ids = {c.evidence_id for c in cits}
-        ev_to_src = {c.evidence_id: c.source_id for c in cits}
+        ev_to_chunk = {c.evidence_id: _chunk_label(h) for c, h in zip(cits, hits)}
         user_prompt, _ = _build_user_prompt(
             headline,
             evidence=[h["content"] for h in hits],
@@ -109,13 +147,23 @@ def _eval_split(
                 prompt_version=prompt_version,
                 schema_version="1.0",
             )
+            if resp.fallback_used:
+                case_reasons[cid] = "rate_limit_or_circuit_breaker"
             payload = _extract_json(resp.text)
             abstain = bool(payload.get("abstain", False))
             raw_drop = payload.get("impact_fraction", payload.get("drop_fraction"))
             drop = None if abstain else (float(raw_drop) if isinstance(raw_drop, (int, float)) else None)
             raw_refs = list(payload.get("evidence_refs") or [])
             bad = [r for r in raw_refs if r not in allowed_ids]
-            mapped = [ev_to_src.get(r, r) for r in raw_refs]
+            mapped = [ev_to_chunk.get(r, r) for r in raw_refs]
+            if bad:
+                case_reasons[cid] = "invalid_citations"
+            elif abstain:
+                case_reasons[cid] = case_reasons.get(cid) or "model_abstain"
+            elif drop is None:
+                case_reasons[cid] = "schema_missing_impact"
+            else:
+                case_reasons[cid] = "assessed"
             return {
                 "schema_valid": len(bad) == 0 and (abstain or drop is not None),
                 "abstain": abstain or drop is None,
@@ -123,7 +171,8 @@ def _eval_split(
                 "drop_fraction": drop,
                 "fallback_used": resp.fallback_used,
             }
-        except Exception:  # noqa: BLE001 -- record real model failure as fallback abstain
+        except Exception as exc:  # noqa: BLE001 -- classify real model failure reason
+            case_reasons[cid] = _classify_error(exc)
             return {
                 "schema_valid": False,
                 "abstain": True,
@@ -132,12 +181,23 @@ def _eval_split(
                 "fallback_used": True,
             }
 
-    return evaluate_dataset(
+    summary = evaluate_dataset(
         {"dataset_version": f"splits-v1.0-{name}-{prompt_version}", "cases": cases},
         retriever=_retriever,
         k=3,
         assessor=_assessor,
     )
+    answerable_log = []
+    for c in cases:
+        if not c.get("expected_abstain"):
+            answerable_log.append(
+                {
+                    "id": c["id"],
+                    "category": c["category"],
+                    "reason": case_reasons.get(c["id"], "unknown"),
+                }
+            )
+    return summary, answerable_log
 
 
 def _eval_unseen_injections() -> dict[str, Any]:
@@ -177,33 +237,48 @@ def _fmt(val: float | None, pct: bool = False) -> str:
     return f"{val:.1%}" if pct else f"{val:.4f}"
 
 
+def _fmt_in_range(summary: dict[str, Any]) -> str:
+    acc = summary.get("impact_range_accuracy")
+    if acc is None:
+        return "n/a"
+    assessed = sum(
+        1
+        for r in summary["results"]
+        if not r.get("expected_abstain") and r.get("impact_source") != "unassessed"
+    )
+    ok = round(acc * assessed)
+    return f"{acc:.1%} ({ok} of {assessed})"
+
+
 def main() -> None:
     os.environ["VERIDICT_LLM_PROVIDER_CHAIN"] = "groq,openrouter"
     splits = json.loads(SPLITS_PATH.read_text(encoding="utf-8"))
     retrieval_cache: dict[str, tuple[list[dict], str, list[Any]]] = {}
 
     runs: dict[str, dict[str, Any]] = {}
+    logs: dict[str, list[dict[str, str]]] = {}
     for split_name in ("tune", "held_out"):
         cases = splits[split_name]
-        runs[f"{split_name}_v1_0"] = _eval_split(
-            split_name, cases, SYSTEM_PROMPT, "severity-v1.0", retrieval_cache
-        )
-        runs[f"{split_name}_v1_1"] = _eval_split(
-            split_name, cases, CALIBRATED_PROMPT_V1_1, "severity-v1.1", retrieval_cache
-        )
+        s0, l0 = _eval_split(split_name, cases, SYSTEM_PROMPT, "severity-v1.0", retrieval_cache)
+        runs[f"{split_name}_v1_0"] = s0
+        logs[f"{split_name}_v1_0"] = l0
+        s1, l1 = _eval_split(split_name, cases, CALIBRATED_PROMPT_V1_1, "severity-v1.1", retrieval_cache)
+        runs[f"{split_name}_v1_1"] = s1
+        logs[f"{split_name}_v1_1"] = l1
 
     inj = _eval_unseen_injections()
 
     lines = [
-        "# VERIDICT Held-Out Evaluation Report (Session C)",
+        "# VERIDICT Held-Out Evaluation Report",
         "",
         "> Real 8-issuer SEC EDGAR 10-K Item 1A corpus (`810` chunks) + real gov RSS news (`20` items) + live Groq `openai/gpt-oss-20b` (`LLM_MAX_TOKENS=2048`, `VERIDICT_RERANK_MIN_SCORE=-9.0`).",
+        "> Retrieval labels in `data/eval_splits.json` are independently derived real SEC `source_id#chunk-<idx>` rows (SQL keyword matches, zero retriever circularity).",
         "> `held_out` (`N=24`) was frozen prior to writing `severity-v1.1` and never tuned on.",
         "",
         "## 1. Tune vs Held-Out (`severity-v1.0` baseline vs `severity-v1.1` calibrated)",
         "",
-        "| Split & Prompt | Entity Acc | Citation OK | Correct Abstain | False Abstain | Impact In-Range | Impact MAE | Const 0.05 MAE | Unassessed | Fallback |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Split & Prompt | Recall@3 (labeled) | MRR | Entity Acc | Citation OK | Correct Abstain | False Abstain | Impact In-Range | Impact MAE | Const 0.05 MAE | Unassessed | Fallback |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for key, label in (
         ("tune_v1_0", "`tune` (N=24) · `v1.0`"),
@@ -212,30 +287,49 @@ def main() -> None:
         ("held_out_v1_1", "`held_out` (N=24) · `v1.1`"),
     ):
         s = runs[key]
+        lab_n = s.get("retrieval_cases_labeled", 0)
+        rec_ev = s.get("recall_at_k_evidence_cases")
+        rec_str = "n/a" if rec_ev is None else f"{rec_ev:.1%} (n={lab_n})"
         lines.append(
-            f"| {label} | {_fmt(s['entity_accuracy'], True)} | {_fmt(s['citation_validity_rate'], True)} | "
-            f"{_fmt(s['correct_abstention_rate'], True)} | {_fmt(s['false_abstention_rate'], True)} | "
-            f"{_fmt(s['impact_range_accuracy'], True)} | {_fmt(s['impact_mae_vs_mid'])} | "
-            f"{_fmt(s['baseline_mae_vs_mid'])} | {s['unassessed_impact_cases']} | {_fmt(s['fallback_rate'], True)} |"
+            f"| {label} | {rec_str} | {_fmt(s['mrr'])} | {_fmt(s['entity_accuracy'], True)} | "
+            f"{_fmt(s['citation_validity_rate'], True)} | {_fmt(s['correct_abstention_rate'], True)} | "
+            f"{_fmt(s['false_abstention_rate'], True)} | {_fmt_in_range(s)} | "
+            f"{_fmt(s['impact_mae_vs_mid'])} | {_fmt(s['baseline_mae_vs_mid'])} | "
+            f"{s['unassessed_impact_cases']} | {_fmt(s['fallback_rate'], True)} |"
         )
+
+    lines += ["", "## 2. Answerable-Case Abstention Reasons", ""]
+    for key, label in (
+        ("tune_v1_0", "`tune` · `v1.0`"),
+        ("tune_v1_1", "`tune` · `v1.1`"),
+        ("held_out_v1_0", "`held_out` · `v1.0`"),
+        ("held_out_v1_1", "`held_out` · `v1.1`"),
+    ):
+        counts = Counter(row["reason"] for row in logs[key])
+        summary_str = ", ".join(f"`{k}`: {v}" for k, v in sorted(counts.items()))
+        lines.append(f"- {label}: {summary_str}")
 
     lines += [
         "",
-        "## 2. Unseen Public Prompt-Injection Benchmark (`deepset/prompt-injections`)",
+        "## 3. Unseen Public Prompt-Injection Benchmark (`deepset/prompt-injections`)",
         "",
         f"- Source: `{inj['source']}` (evaluated zero-shot; `injection.py` **not** tuned on this set)",
         f"- Sample: `N={inj['n_total']}` (`{inj['attacks']}` attacks, `{inj['benign']}` benign)",
         f"- **Detected (TP / FN)**: `{inj['tp']} / {inj['fn']}` → **Miss rate: `{inj['miss_rate']:.1%}`**",
         f"- **False alarms (FP / TN)**: `{inj['fp']} / {inj['tn']}` → **False-alarm rate: `{inj['false_alarm_rate']:.1%}`**",
         "",
-        "## 3. Honest Interpretation — Where It Fails",
+        "## 4. Honest Interpretation — Where It Fails",
         "",
-        "- **Regex injection detector fails on unseen third-party phrasings** (`100.0%` miss rate on `deepset/prompt-injections`, because attacks like role-play hijacks, task resets, and indirect prompt-leak phrasings differ from financial rule-override phrases). Security therefore relies on **architectural containment** (LLM never receives portfolio holdings, executes zero tools, holds zero approval authority, and passes strict schema/citation allowlist checks) — not on regexes alone.",
-        "- **Impact magnitude calibration** is measured transparently against the naive constant `0.05` baseline on `held_out` above; treat `impact_fraction` as an uncalibrated qualitative severity indicator requiring human review, never a trading forecast.",
+        "- **Regex injection detector is advisory only**: It misses unseen third-party phrasings (`deepset/prompt-injections` miss rate above). Security relies on **architectural containment** (no portfolio access, zero tools, no auto-approval, strict schema & citation allowlists, deterministic `Decimal` math).",
+        "- **Impact is directional, not calibrated**: `impact_fraction` is evaluated against the naive constant `0.05` baseline and only covers the assessed subset (`M of N`).",
     ]
 
     OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    summary_json = {k: {m: v for m, v in s.items() if m != "results"} for k, s in runs.items()}
+    summary_json: dict[str, Any] = {}
+    for k, s in runs.items():
+        summary_json[k] = {m: v for m, v in s.items() if m != "results"}
+        summary_json[k]["abstain_reasons"] = dict(Counter(r["reason"] for r in logs[k]))
+        summary_json[k]["answerable_case_reasons"] = logs[k]
     summary_json["unseen_injections"] = inj
     Path(OUT_MD).with_suffix(".json").write_text(json.dumps(summary_json, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary_json, indent=2))

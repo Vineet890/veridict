@@ -8,7 +8,7 @@
 - Cases: 15 (k=3)
 - Entity accuracy: 100.0%
 - Recall@3: 100.0%
-- Recall@3 (evidence cases only): 100.0%
+- Recall@3 (evidence cases only): 100.0% (n=13 labeled)
 - Precision@3: 100.0%
 - MRR: 1.0000
 - nDCG@3: 1.0000

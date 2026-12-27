@@ -21,9 +21,10 @@ Executed locally on 2026-12-27 using an isolated Docker Compose project (`-p ver
 | `frontend` Nginx SPA + `/api` proxy | `Healthy`, `read_only: true`, bound to `127.0.0.1:18080:8080`. `GET /` → `200` SPA HTML (`X-Content-Type-Options: nosniff`). `POST /api/auth/login` with `X-Client-Type: browser` → `200`, `access_token` omitted from JSON, `Set-Cookie` carried `HttpOnly; SameSite=lax; Secure`. |
 | SSE headers & unbuffered heartbeat | Unauthenticated `GET /api/events/stream` → `401`. Authenticated `GET /api/events/stream` → `200`, `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache`, `Transfer-Encoding: chunked`, streamed `: heartbeat` chunks in real time. |
 
-## Known Build Limitation
+## Known Build Limitation & CPU-Only PyTorch Fix
 
-- **Large CPU container images (`9.37 GB` / `9.76 GB`)**: `uv.lock` resolves PyPI's default Linux `torch` wheel, pulling NVIDIA CUDA runtime libraries (~20 wheels, `~12 min` cold build + `~4.4 min` layer export on this laptop). Switching Linux Docker builds to a CPU-only PyTorch index is left as future optimization — not modified during this freeze.
+- **Previous baseline (`9.37 GB` / `9.76 GB`)**: `uv.lock` resolves PyPI's default Linux `torch` wheel, pulling ~20 unused NVIDIA CUDA runtime libraries.
+- **CPU-only `Dockerfile` switch (implemented, final image size pending CI)**: `Dockerfile` now strips `torch`, `triton`, `cuda-*`, and `nvidia-*` from `uv export --frozen --no-dev` and installs `torch==2.15.0+cpu` (`199.8 MiB`) from `https://download.pytorch.org/whl/cpu` (keeping `PRELOAD_MODELS` on `/app/.venv/bin/python`). A local rebuild confirmed all `135` CPU packages resolved and installed cleanly with zero NVIDIA/CUDA/Triton downloads; the final `torch==2.15.0+cpu` download timed out on this slow local link (`~30 min`), so the exact rebuilt image size is left to the `container-scan` CI build rather than estimated.
 
 ## Explicitly Untested Legs
 

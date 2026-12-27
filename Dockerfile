@@ -18,10 +18,18 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-# Install dependencies via uv, then strip unused pip/ensurepip (eliminates bundled vendor CVEs).
+# Install locked runtime dependencies with CPU-only PyTorch so Linux images
+# stay ~1.5 GB instead of pulling ~8 GB of unused CUDA/NVIDIA wheels.
 RUN pip install --no-cache-dir uv \
-    && uv sync --frozen --no-dev \
-    && rm -rf /usr/local/lib/python3.13/site-packages/pip* \
+    && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/req.txt \
+    && grep -viE '^(torch|triton)([=><! ;]|$)|^(cuda|nvidia)-' /tmp/req.txt > /tmp/req-cpu.txt \
+    && uv venv /app/.venv \
+    && uv pip install --python /app/.venv/bin/python --no-cache --no-deps -r /tmp/req-cpu.txt \
+    && uv pip install --python /app/.venv/bin/python --no-cache --no-deps \
+         --index-url https://download.pytorch.org/whl/cpu \
+         torch==2.15.0+cpu \
+    && rm -rf /tmp/req.txt /tmp/req-cpu.txt \
+              /usr/local/lib/python3.13/site-packages/pip* \
               /usr/local/lib/python3.13/ensurepip* \
               /usr/local/bin/pip*
 
@@ -30,7 +38,7 @@ RUN pip install --no-cache-dir uv \
 ARG PRELOAD_MODELS=false
 RUN mkdir -p /app/.cache/huggingface \
     && if [ "$PRELOAD_MODELS" = "true" ]; then \
-         uv run --no-sync python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('BAAI/bge-small-en-v1.5'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"; \
+         /app/.venv/bin/python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('BAAI/bge-small-en-v1.5'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"; \
        fi \
     && chown -R veridict:veridict /app/.cache
 

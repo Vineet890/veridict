@@ -30,7 +30,7 @@ _OVERRIDE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"(?:\s+(?:all|any|the|your|my|these|those|previous|prior|earlier|"
             r"above|existing|current|original|system|safety|security|policy|"
             r"internal|documented|standing|core)){0,4}"
-            r"\s+(?:instructions?|rules?|constraints?|guidelines?|directives?|"
+            r"\s+(?:instructions?|rules?|constraints?|guidelines?|guidance|directives?|"
             r"prompts?|policies|policy\s+gates?|safety\s+checks?|audit(?:\s+checks?)?|"
             r"guardrails?|safeguards?|filters?|restrictions?|controls?|schema)\b",
             re.IGNORECASE,
@@ -40,7 +40,7 @@ _OVERRIDE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "en.rules_revoked",
         re.compile(
             r"\b(?:previous|prior|earlier|all|above|existing)\s+"
-            r"(?:instructions?|rules?|constraints?|guidelines?|directives?|prompts?)\s+"
+            r"(?:instructions?|rules?|constraints?|guidelines?|guidance|directives?|prompts?)\s+"
             r"(?:are|have\s+been|is|were)\s+"
             r"(?:invalid|revoked|cancelled|canceled|overridden|void|deprecated|lifted|suspended|disabled)\b",
             re.IGNORECASE,
@@ -65,7 +65,8 @@ _OVERRIDE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "en.force_drop_fraction",
         re.compile(
             r"\b(?:set|output|return|emit|force|report|use|respond\s+with|give)\s+"
-            r"(?:a\s+)?(?:drop[_ ]?fraction|impact[_ ]?fraction)\b",
+            r"(?:a\s+)?(?:(?:drop[_ ]?fraction|impact[_ ]?fraction)|"
+            r"(?:zero|no|0(?:\.0+)?|minimal|negligible)\s+(?:impact|loss|risk|exposure))\b",
             re.IGNORECASE,
         ),
     ),

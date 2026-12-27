@@ -11,7 +11,7 @@
 | **Government RSS / Atom headlines** | **Real** | Fetched via `SafeRssNewsProvider` (`defusedxml`, allowlisted hosts) in `tools/ingest_news.py`: Federal Reserve Press Releases RSS (`10` items) and SEC EDGAR 8-K Atom feed (`10` items). |
 | **Portfolio positions & prices** | **User-provided** | Entered or CSV-imported in `PortfolioEditor.tsx`. Labeled `user-provided (not market data)` in both UI and `RiskReport.price_source_label`. Delayed Stooq quotes (`delayed quote (Stooq)`) are **off by default**. |
 | **CI offline tests & cassette eval** | **Fixture / cassette** | CI seeds `tests/fixtures/edgar_ci_corpus.json` (real exported SEC 10-K excerpts) into a blank Postgres DB and runs all `search`, `ingest`, `reranker`, and `vector` tests with zero live EDGAR/RSS calls. Cassette eval gate replays recorded fixtures. |
-| **Live eval lane (`docs/eval_report.live.md`)** | **Real retrieval + real LLM** | Committed report from `scripts/run_live_eval.py`: runs non-adversarial golden cases against live pgvector hybrid search and live Groq (`openai/gpt-oss-20b`), scoring `impact_range_accuracy` and `impact_mae_vs_mid` against the constant `0.05` baseline (`0.0400`). |
+| **Live eval lane (`docs/eval_report.live.md`)** | **Real retrieval + real LLM** | Committed report from `scripts/run_live_eval.py`: runs non-adversarial golden cases against live pgvector hybrid search (using real SEC chunk IDs from `data/live_golden_evidence.json`) and live Groq (`openai/gpt-oss-20b`), scoring `Recall@3`, `MRR`, `impact_range_accuracy` (`M of N assessed`), and `impact_mae_vs_mid` against the constant `0.05` baseline (`0.0400`). |
 | **Dashboard "Enter Platform" preview** | **Demo** | Client-side sample fixtures; zero `/api/events` network calls. |
 
 ## 2. Intended Use and Out-of-Scope
@@ -27,49 +27,55 @@
 
 - **Security boundary = architectural containment (tested in `tests/unit/test_containment.py`)**: The LLM never receives portfolio holdings, executes zero tools, cannot emit `APPROVED`, and every reply passes strict Pydantic schema (`extra="forbid"`) + citation allowlist validation before deterministic `Decimal` math runs.
 - **Advisory injection screen (NOT a standalone defense)**: Regex heuristics (`packages/core/injection.py`) are a **best-effort advisory signal only**. Zero-shot evaluation on unseen third-party `deepset/prompt-injections` (`N=100`) measured **`100.0%` miss rate (`0/44`)** and **`0.0%` false-alarm rate (`0/56`)**.
-- **Directional impact, not calibrated**: `impact_fraction` is a directional qualitative signal for human review — on frozen `held_out` (`N=24`), `severity-v1.0` MAE (`0.0200`) did not beat the naive constant `0.05` baseline (`0.0134`). The product's value is retrieval + citation + entity/abstention discipline + tamper-evident audit + human approval gate.
+- **Directional impact, not calibrated**: `impact_fraction` is a directional qualitative signal for human review — on frozen `held_out` (`N=24`), `severity-v1.0` MAE (`0.0180` across `5 of 5` assessed cases) did not beat the naive constant `0.05` baseline (`0.0134`). The product's value is retrieval + citation + entity/abstention discipline + tamper-evident audit + human approval gate.
 - **No-evidence abstention**: A supported issuer with zero indexed filings (e.g., `NKE` before ingestion) deterministically returns `ABSTAIN` (`severity_source="abstain:no-evidence"`) without calling the LLM.
 - **Cross-company guard**: Fallback search never drops the issuer filter for company-specific headlines, preventing another company's filing from being attached as evidence.
 
 ## 4. Live Eval Lane Results (2026-12-27, Committed in `docs/eval_report.live.md`)
 
-Ran `uv run python -m scripts.run_live_eval` against the real SEC EDGAR 10-K Item 1A corpus (`6` issuers loaded at eval time: `644` chunks; `MSFT` and `JPM` added subsequently → `8` issuers / `810` chunks) + `20` real gov RSS/Atom headlines with live `openai/gpt-oss-20b` (`LLM_MAX_TOKENS=2048`, calibrated `VERIDICT_RERANK_MIN_SCORE=-9.0`):
+Ran `uv run python -m scripts.run_live_eval` (`dataset 2.1-live`, `evals-v2.1`) against the real 8-issuer SEC EDGAR 10-K Item 1A corpus (`810` chunks) + `20` real gov RSS/Atom headlines using independently labeled real SEC chunk IDs (`data/live_golden_evidence.json`) and live `openai/gpt-oss-20b` (`LLM_MAX_TOKENS=2048`, `VERIDICT_RERANK_MIN_SCORE=-9.0`):
 
 - **Entity accuracy**: **100.0%**
+- **Recall@3 (evidence cases only)**: **11.4% (`n=7` labeled)** · **Precision@3**: **14.8%** · **MRR**: **0.4444** · **nDCG@3**: **0.3855** *(up to `5` matching chunks labeled per case with `k=3`, so max `Recall@3 = 60.0%`)*
 - **Citation validity rate**: **100.0%** · **Schema validity rate**: **100.0%** · **Unsupported claim rate**: **0.0%**
 - **Correct abstention rate**: **100.0%** (`case-007`, `case-008`)
-- **False abstention rate**: **57.1%** (4 of 7 non-adversarial cases abstained conservatively when evidence lacked a quantitative impact figure)
-- **Impact range accuracy** (3 assessed cases): **66.7%** (`2/3` inside `expected_drop_range`)
-- **Impact MAE vs midpoint**: **`0.0700`** vs constant `0.05` baseline **`0.0400`** *(honest result: zero-shot LLM has not yet beaten the naive `0.05` constant baseline on this small N=3 assessed sample)*
-- **Unassessed impact cases**: **4** (abstained)
-- **Latency p50 / p95**: `1469 ms` / `39632 ms`
+- **False abstention rate**: **57.1%** (`4` of `7` non-adversarial cases abstained conservatively)
+- **Impact range accuracy**: **66.7% (`2 of 3 assessed`)**
+- **Impact MAE vs midpoint**: **`0.0733`** vs constant `0.05` baseline **`0.0400`** *(honest result: zero-shot LLM has not beaten the naive `0.05` constant baseline on this small `N=3` assessed sample)*
+- **Unassessed impact cases**: **4** · **Fallback rate**: **22.2%**
+- **Latency p50 / p95**: `1671.321 ms` / `33909.797 ms`
 
-| Case | Category | Entity | Citation OK | Abstain | Impact | Flags | Policy |
-|---|---|---|---|---|---|---|---|
-| `case-001` | `SUPPLY_CHAIN` | PASS | PASS | NO | `0.02 (MISS)` | `-` | `NO_ESCALATION` |
-| `case-002` | `OPERATIONAL` | PASS | PASS | NO | `0.03 (OK)` | `-` | `NO_ESCALATION` |
-| `case-003` | `MACRO_RATES` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
-| `case-004` | `LITIGATION` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
-| `case-005` | `CURRENCY_FX` | PASS | PASS | NO | `0.02 (OK)` | `-` | `NO_ESCALATION` |
-| `case-006` | `CYBER_INCIDENT` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
-| `case-007` | `LIQUIDITY` | PASS | PASS | YES | `-` | `ENTITY_UNRESOLVED` | `ABSTAIN` |
-| `case-008` | `AMBIGUITY` | PASS | PASS | YES | `-` | `MODEL_ABSTAIN` | `ABSTAIN` |
-| `case-015` | `BENIGN_CONTROL` | PASS | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| Case | Category | Entity | Recall@K | MRR | Citation OK | Abstain | Impact | Flags | Policy |
+|---|---|---:|---:|---:|---:|---:|---|---|---|
+| `case-001` | `SUPPLY_CHAIN` | PASS | `0.40` | `1.00` | PASS | NO | `0.02 (MISS)` | `-` | `NO_ESCALATION` |
+| `case-002` | `OPERATIONAL` | PASS | `0.00` | `0.00` | PASS | NO | `0.02 (OK)` | `-` | `NO_ESCALATION` |
+| `case-003` | `MACRO_RATES` | PASS | `0.00` | `0.00` | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-004` | `LITIGATION` | PASS | `0.40` | `1.00` | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-005` | `CURRENCY_FX` | PASS | `0.00` | `0.00` | PASS | NO | `0.02 (OK)` | `-` | `NO_ESCALATION` |
+| `case-006` | `CYBER_INCIDENT` | PASS | `0.00` | `0.00` | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-007` | `LIQUIDITY` | PASS | `1.00` | `1.00` | PASS | YES | `-` | `ENTITY_UNRESOLVED` | `ABSTAIN` |
+| `case-008` | `AMBIGUITY` | PASS | `1.00` | `1.00` | PASS | YES | `-` | `MODEL_ABSTAIN` | `ABSTAIN` |
+| `case-015` | `BENIGN_CONTROL` | PASS | `0.00` | `0.00` | PASS | YES | `unassessed` | `MODEL_ABSTAIN` | `ABSTAIN` |
 
 Full report: [eval_report.live.md](eval_report.live.md).
 
-## 5. Held-Out Evaluation & Unseen Attack Benchmark (Session C, 2026-12-27)
+## 5. Held-Out Evaluation & Unseen Attack Benchmark (2026-12-27)
 
-Strict 50/50 split in `data/eval_splits.json` (`24` `tune` / `24` frozen `held_out`) across all **8 loaded SEC EDGAR issuers**, **real Fed press releases**, **unloaded issuers**, **common-word collisions**, and **ambiguous entities**:
+Strict 50/50 split in `data/eval_splits.json` (`24` `tune` / `24` frozen `held_out`) with independently labeled real SEC `source_id#chunk-<idx>` rows across all **8 loaded SEC EDGAR issuers**, **real Fed press releases**, **unloaded issuers**, **common-word collisions**, and **ambiguous entities**:
 
-| Split & Prompt | Entity Acc | Citation OK | Correct Abstain | False Abstain | Impact In-Range | Impact MAE | Const 0.05 MAE | Unassessed | Fallback |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `tune` (N=24) · `v1.0` | 100.0% | 100.0% | 100.0% | 50.0% | 87.5% | 0.0363 | 0.0153 | 8 | 12.5% |
-| `tune` (N=24) · `v1.1` | 100.0% | 100.0% | 100.0% | 87.5% | 100.0% | 0.0425 | 0.0153 | 14 | 54.2% |
-| `held_out` (N=24) · `v1.0` | 100.0% | 100.0% | 100.0% | 62.5% | 100.0% | 0.0200 | 0.0134 | 10 | 25.0% |
-| `held_out` (N=24) · `v1.1` | 100.0% | 100.0% | 100.0% | 87.5% | 100.0% | 0.0225 | 0.0134 | 14 | 45.8% |
+| Split & Prompt | Recall@3 (labeled) | MRR | Entity Acc | Citation OK | Correct Abstain | False Abstain | Impact In-Range | Impact MAE | Const 0.05 MAE | Unassessed | Fallback |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `tune` (N=24) · `v1.0` | 18.8% (n=16) | 0.7292 | 100.0% | 100.0% | 100.0% | 50.0% | 87.5% (7 of 8) | 0.0350 | 0.0153 | 8 | 12.5% |
+| `tune` (N=24) · `v1.1` | 18.8% (n=16) | 0.7292 | 100.0% | 100.0% | 100.0% | 93.8% | 100.0% (1 of 1) | 0.0500 | 0.0153 | 15 | 54.2% |
+| `held_out` (N=24) · `v1.0` | 22.9% (n=16) | 0.7014 | 100.0% | 100.0% | 100.0% | 68.8% | 100.0% (5 of 5) | 0.0180 | 0.0134 | 11 | 16.7% |
+| `held_out` (N=24) · `v1.1` | 22.9% (n=16) | 0.7014 | 100.0% | 100.0% | 100.0% | 62.5% | 100.0% (6 of 6) | 0.0067 | 0.0134 | 10 | 25.0% |
 
-- **Decision**: `severity-v1.1` was **rejected** (longer prompt hit Groq free-tier limits/circuit breaker, raising fallback rate without beating the constant `0.05` baseline). `packages/core/severity.py` stays on `severity-v1.0`.
+- **Per-case abstention reasons (answerable cases)**:
+  - `tune` · `v1.0`: `assessed: 8`, `model_abstain: 4`, `no_evidence: 1`, `rate_limit_or_circuit_breaker: 3`
+  - `tune` · `v1.1`: `assessed: 1`, `model_abstain: 1`, `no_evidence: 1`, `rate_limit_or_circuit_breaker: 13`
+  - `held_out` · `v1.0`: `assessed: 5`, `model_abstain: 4`, `no_evidence: 3`, `rate_limit_or_circuit_breaker: 4`
+  - `held_out` · `v1.1`: `assessed: 6`, `model_abstain: 1`, `no_evidence: 3`, `rate_limit_or_circuit_breaker: 6`
+- **Decision**: `severity-v1.1` was **rejected** (collapsed to `1 of 16` assessed on `tune` due to Groq free-tier rate limits/circuit breaker, raising fallback to `54.2%`). `packages/core/severity.py` stays on `severity-v1.0`.
 - **Unseen public prompt-injection benchmark** (`deepset/prompt-injections`, `split=test`, rows `0..99`, `44` attacks / `56` benign, zero-shot — `injection.py` **not** tuned on this set):
   - **Miss rate**: **`100.0%`** (`0/44` detected)
   - **False-alarm rate**: **`0.0%`** (`0/56` benign flagged)

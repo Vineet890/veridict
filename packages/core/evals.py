@@ -390,19 +390,20 @@ def evaluate_dataset(
             else 0.0,
             4,
         ),
-        "recall_at_k_evidence_cases": round(
-            (
+        "recall_at_k_evidence_cases": (
+            round(
                 sum(
                     r["recall_at_k"]
                     for r in rows
                     if r.get("expected_evidence")
                 )
-                / sum(1 for r in rows if r.get("expected_evidence"))
+                / sum(1 for r in rows if r.get("expected_evidence")),
+                4,
             )
             if any(r.get("expected_evidence") for r in rows)
-            else 0.0,
-            4,
+            else None
         ),
+        "retrieval_cases_labeled": sum(1 for r in rows if r.get("expected_evidence")),
         "cassette_hit_rate": round(
             (
                 sum(1 for r in rows if r["cassette_hit"] is True)
@@ -432,10 +433,22 @@ def write_report(
     contract (mirrors TRACING.md structural determinism), so the canonical
     writer is invoked with include_latency=False; live reports keep timing.
     """
+    recall_ev = summary.get("recall_at_k_evidence_cases")
+    labeled_n = summary.get("retrieval_cases_labeled", 0)
+    recall_ev_str = "n/a (no labeled evidence IDs)" if recall_ev is None else f"{recall_ev:.1%} (n={labeled_n} labeled)"
     impact_acc = summary.get("impact_range_accuracy")
     impact_mae = summary.get("impact_mae_vs_mid")
     base_mae = summary.get("baseline_mae_vs_mid")
-    impact_acc_str = "n/a (unassessed)" if impact_acc is None else f"{impact_acc:.1%}"
+    assessed_n = sum(
+        1
+        for r in summary["results"]
+        if not r.get("expected_abstain") and r.get("impact_source") != "unassessed"
+    )
+    impact_acc_str = (
+        "n/a (unassessed)"
+        if impact_acc is None
+        else f"{impact_acc:.1%} ({round(impact_acc * assessed_n)} of {assessed_n} assessed)"
+    )
     impact_mae_str = "n/a" if impact_mae is None else f"{impact_mae:.4f}"
     base_mae_str = "n/a" if base_mae is None else f"{base_mae:.4f}"
     lines = [
@@ -449,7 +462,7 @@ def write_report(
         f"- Cases: {summary['cases']} (k={summary['k']})",
         f"- Entity accuracy: {summary['entity_accuracy']:.1%}",
         f"- Recall@{summary['k']}: {summary['recall_at_k']:.1%}",
-        f"- Recall@{summary['k']} (evidence cases only): {summary.get('recall_at_k_evidence_cases', 0.0):.1%}",
+        f"- Recall@{summary['k']} (evidence cases only): {recall_ev_str}",
         f"- Precision@{summary['k']}: {summary['precision_at_k']:.1%}",
         f"- MRR: {summary['mrr']:.4f}",
         f"- nDCG@{summary['k']}: {summary['ndcg_at_k']:.4f}",

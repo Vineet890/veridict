@@ -85,6 +85,36 @@ def test_broken_model_fails_eval_metrics() -> None:
     assert broken["impact_range_accuracy"] == 0.0
 
 
+def test_unlabeled_evidence_ids_report_none_instead_of_fake_score() -> None:
+    dataset = {
+        "dataset_version": "test-unlabeled",
+        "cases": [
+            {
+                "id": "u-1",
+                "category": "SUPPLY_CHAIN",
+                "headline": "Apple faces supply chain sanctions",
+                "expected_tickers": ["AAPL"],
+                "expected_resolution_status": "RESOLVED",
+                "expected_evidence_ids": [],
+                "expected_drop_range": [0.05, 0.15],
+                "expected_abstain": False,
+            }
+        ],
+    }
+    summary = evaluate_dataset(
+        dataset,
+        retriever=lambda h, t, k: ["sec:0000320193-26-000026#chunk-3"],
+        assessor=lambda case, retrieved: {
+            "schema_valid": True,
+            "abstain": False,
+            "evidence_refs": retrieved[:1],
+            "drop_fraction": 0.08,
+        },
+    )
+    assert summary["retrieval_cases_labeled"] == 0
+    assert summary["recall_at_k_evidence_cases"] is None
+
+
 def test_compare_eval_baseline_fails_on_broken_model_mutation(monkeypatch, tmp_path) -> None:
     import importlib
     import packages.core.evals as evals_mod

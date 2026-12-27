@@ -29,6 +29,7 @@ def test_common_word_false_positives_rejected():
 def test_finance_context_overrides_collision_words():
     assert resolve_entities("Apple harvest fears aside, AAPL shares drop on tariff ruling") == ["AAPL"]
     assert resolve_entities("Amazon stock falls despite Amazon warehouse growth") == ["AMZN"]
+    assert resolve_entities("Fed up customers boycott Tesla") == ["TSLA"]
 
 
 def test_ambiguous_words_flagged_without_qualifier():

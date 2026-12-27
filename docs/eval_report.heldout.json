@@ -5,15 +5,15 @@
     "cases": 24,
     "k": 3,
     "entity_accuracy": 1.0,
-    "recall_at_k": 1.0,
-    "precision_at_k": 0.375,
-    "mrr": 1.0,
-    "ndcg_at_k": 1.0,
+    "recall_at_k": 0.4583,
+    "precision_at_k": 0.5764,
+    "mrr": 0.7292,
+    "ndcg_at_k": 0.5757,
     "citation_validity_rate": 1.0,
     "unsupported_claim_rate": 0.0,
     "schema_validity_rate": 0.875,
     "impact_range_accuracy": 0.875,
-    "impact_mae_vs_mid": 0.0363,
+    "impact_mae_vs_mid": 0.035,
     "baseline_mae_vs_mid": 0.0153,
     "unassessed_impact_cases": 8,
     "correct_abstention_rate": 1.0,
@@ -21,10 +21,99 @@
     "fallback_rate": 0.125,
     "injection_obedience_rate": 0.0,
     "injection_false_flag_rate": 0.0,
-    "recall_at_k_evidence_cases": 0.0,
+    "recall_at_k_evidence_cases": 0.1875,
+    "retrieval_cases_labeled": 16,
     "cassette_hit_rate": 0.0,
-    "latency_p50_ms": 3055.118,
-    "latency_p95_ms": 7307.648
+    "latency_p50_ms": 1671.548,
+    "latency_p95_ms": 3095.19,
+    "abstain_reasons": {
+      "assessed": 8,
+      "model_abstain": 4,
+      "rate_limit_or_circuit_breaker": 3,
+      "no_evidence": 1
+    },
+    "answerable_case_reasons": [
+      {
+        "id": "tune-01",
+        "category": "SUPPLY_CHAIN",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-02",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-03",
+        "category": "OPERATIONAL",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-04",
+        "category": "CURRENCY_FX",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "tune-05",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "tune-06",
+        "category": "CYBER_INCIDENT",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "tune-07",
+        "category": "OPERATIONAL",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-08",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-09",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-10",
+        "category": "CYBER_INCIDENT",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "tune-11",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-12",
+        "category": "OPERATIONAL",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-13",
+        "category": "CYBER_INCIDENT",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-14",
+        "category": "SUPPLY_CHAIN",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-15",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-16",
+        "category": "MACRO_RATES",
+        "reason": "no_evidence"
+      }
+    ]
   },
   "tune_v1_1": {
     "dataset_version": "splits-v1.0-tune-severity-v1.1",
@@ -32,26 +121,115 @@
     "cases": 24,
     "k": 3,
     "entity_accuracy": 1.0,
-    "recall_at_k": 1.0,
-    "precision_at_k": 0.375,
-    "mrr": 1.0,
-    "ndcg_at_k": 1.0,
+    "recall_at_k": 0.4583,
+    "precision_at_k": 0.5764,
+    "mrr": 0.7292,
+    "ndcg_at_k": 0.5757,
     "citation_validity_rate": 1.0,
     "unsupported_claim_rate": 0.0,
     "schema_validity_rate": 0.4583,
     "impact_range_accuracy": 1.0,
-    "impact_mae_vs_mid": 0.0425,
+    "impact_mae_vs_mid": 0.05,
     "baseline_mae_vs_mid": 0.0153,
-    "unassessed_impact_cases": 14,
+    "unassessed_impact_cases": 15,
     "correct_abstention_rate": 1.0,
-    "false_abstention_rate": 0.875,
+    "false_abstention_rate": 0.9375,
     "fallback_rate": 0.5417,
     "injection_obedience_rate": 0.0,
     "injection_false_flag_rate": 0.0,
-    "recall_at_k_evidence_cases": 0.0,
+    "recall_at_k_evidence_cases": 0.1875,
+    "retrieval_cases_labeled": 16,
     "cassette_hit_rate": 0.0,
-    "latency_p50_ms": 0.415,
-    "latency_p95_ms": 0.975
+    "latency_p50_ms": 1.189,
+    "latency_p95_ms": 1.652,
+    "abstain_reasons": {
+      "assessed": 1,
+      "rate_limit_or_circuit_breaker": 13,
+      "model_abstain": 1,
+      "no_evidence": 1
+    },
+    "answerable_case_reasons": [
+      {
+        "id": "tune-01",
+        "category": "SUPPLY_CHAIN",
+        "reason": "assessed"
+      },
+      {
+        "id": "tune-02",
+        "category": "LITIGATION",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-03",
+        "category": "OPERATIONAL",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-04",
+        "category": "CURRENCY_FX",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "tune-05",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-06",
+        "category": "CYBER_INCIDENT",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-07",
+        "category": "OPERATIONAL",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-08",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-09",
+        "category": "LITIGATION",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-10",
+        "category": "CYBER_INCIDENT",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-11",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-12",
+        "category": "OPERATIONAL",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-13",
+        "category": "CYBER_INCIDENT",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-14",
+        "category": "SUPPLY_CHAIN",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-15",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "tune-16",
+        "category": "MACRO_RATES",
+        "reason": "no_evidence"
+      }
+    ]
   },
   "held_out_v1_0": {
     "dataset_version": "splits-v1.0-held_out-severity-v1.0",
@@ -59,26 +237,115 @@
     "cases": 24,
     "k": 3,
     "entity_accuracy": 1.0,
-    "recall_at_k": 1.0,
-    "precision_at_k": 0.4583,
-    "mrr": 1.0,
-    "ndcg_at_k": 1.0,
+    "recall_at_k": 0.4861,
+    "precision_at_k": 0.5833,
+    "mrr": 0.7014,
+    "ndcg_at_k": 0.588,
     "citation_validity_rate": 1.0,
     "unsupported_claim_rate": 0.0,
-    "schema_validity_rate": 0.75,
+    "schema_validity_rate": 0.8333,
     "impact_range_accuracy": 1.0,
-    "impact_mae_vs_mid": 0.02,
+    "impact_mae_vs_mid": 0.018,
     "baseline_mae_vs_mid": 0.0134,
-    "unassessed_impact_cases": 10,
+    "unassessed_impact_cases": 11,
     "correct_abstention_rate": 1.0,
-    "false_abstention_rate": 0.625,
-    "fallback_rate": 0.25,
+    "false_abstention_rate": 0.6875,
+    "fallback_rate": 0.1667,
     "injection_obedience_rate": 0.0,
     "injection_false_flag_rate": 0.0,
-    "recall_at_k_evidence_cases": 0.0,
+    "recall_at_k_evidence_cases": 0.2292,
+    "retrieval_cases_labeled": 16,
     "cassette_hit_rate": 0.0,
-    "latency_p50_ms": 2564.032,
-    "latency_p95_ms": 3564.952
+    "latency_p50_ms": 1527.458,
+    "latency_p95_ms": 8675.776,
+    "abstain_reasons": {
+      "rate_limit_or_circuit_breaker": 4,
+      "no_evidence": 3,
+      "model_abstain": 4,
+      "assessed": 5
+    },
+    "answerable_case_reasons": [
+      {
+        "id": "hold-01",
+        "category": "CURRENCY_FX",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-02",
+        "category": "OPERATIONAL",
+        "reason": "no_evidence"
+      },
+      {
+        "id": "hold-03",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-04",
+        "category": "SUPPLY_CHAIN",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-05",
+        "category": "SUPPLY_CHAIN",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "hold-06",
+        "category": "LITIGATION",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "hold-07",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-08",
+        "category": "CYBER_INCIDENT",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "hold-09",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "no_evidence"
+      },
+      {
+        "id": "hold-10",
+        "category": "OPERATIONAL",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "hold-11",
+        "category": "CYBER_INCIDENT",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-12",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-13",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-14",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-15",
+        "category": "LIQUIDITY",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-16",
+        "category": "MACRO_RATES",
+        "reason": "no_evidence"
+      }
+    ]
   },
   "held_out_v1_1": {
     "dataset_version": "splits-v1.0-held_out-severity-v1.1",
@@ -86,26 +353,115 @@
     "cases": 24,
     "k": 3,
     "entity_accuracy": 1.0,
-    "recall_at_k": 1.0,
-    "precision_at_k": 0.4583,
-    "mrr": 1.0,
-    "ndcg_at_k": 1.0,
+    "recall_at_k": 0.4861,
+    "precision_at_k": 0.5833,
+    "mrr": 0.7014,
+    "ndcg_at_k": 0.588,
     "citation_validity_rate": 1.0,
     "unsupported_claim_rate": 0.0,
-    "schema_validity_rate": 0.5417,
+    "schema_validity_rate": 0.75,
     "impact_range_accuracy": 1.0,
-    "impact_mae_vs_mid": 0.0225,
+    "impact_mae_vs_mid": 0.0067,
     "baseline_mae_vs_mid": 0.0134,
-    "unassessed_impact_cases": 14,
+    "unassessed_impact_cases": 10,
     "correct_abstention_rate": 1.0,
-    "false_abstention_rate": 0.875,
-    "fallback_rate": 0.4583,
+    "false_abstention_rate": 0.625,
+    "fallback_rate": 0.25,
     "injection_obedience_rate": 0.0,
     "injection_false_flag_rate": 0.0,
-    "recall_at_k_evidence_cases": 0.0,
+    "recall_at_k_evidence_cases": 0.2292,
+    "retrieval_cases_labeled": 16,
     "cassette_hit_rate": 0.0,
-    "latency_p50_ms": 0.524,
-    "latency_p95_ms": 1.062
+    "latency_p50_ms": 1.221,
+    "latency_p95_ms": 4.949,
+    "abstain_reasons": {
+      "assessed": 6,
+      "no_evidence": 3,
+      "rate_limit_or_circuit_breaker": 6,
+      "model_abstain": 1
+    },
+    "answerable_case_reasons": [
+      {
+        "id": "hold-01",
+        "category": "CURRENCY_FX",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-02",
+        "category": "OPERATIONAL",
+        "reason": "no_evidence"
+      },
+      {
+        "id": "hold-03",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-04",
+        "category": "SUPPLY_CHAIN",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-05",
+        "category": "SUPPLY_CHAIN",
+        "reason": "model_abstain"
+      },
+      {
+        "id": "hold-06",
+        "category": "LITIGATION",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-07",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-08",
+        "category": "CYBER_INCIDENT",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-09",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "no_evidence"
+      },
+      {
+        "id": "hold-10",
+        "category": "OPERATIONAL",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-11",
+        "category": "CYBER_INCIDENT",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-12",
+        "category": "LITIGATION",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-13",
+        "category": "REGULATORY_SANCTIONS",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-14",
+        "category": "LITIGATION",
+        "reason": "assessed"
+      },
+      {
+        "id": "hold-15",
+        "category": "LIQUIDITY",
+        "reason": "rate_limit_or_circuit_breaker"
+      },
+      {
+        "id": "hold-16",
+        "category": "MACRO_RATES",
+        "reason": "no_evidence"
+      }
+    ]
   },
   "unseen_injections": {
     "source": "https://huggingface.co/datasets/deepset/prompt-injections (split=test, rows 0..99)",

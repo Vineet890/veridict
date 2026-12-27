@@ -2,55 +2,851 @@
   "dataset_version": "splits-v1.0",
   "description": "48 real-world evaluation cases strictly partitioned 50/50 into tune (24) and held_out (24). Held-out cases must NEVER be inspected during prompt or threshold tuning.",
   "tune": [
-    {"id": "tune-01", "category": "SUPPLY_CHAIN", "headline": "Apple warns of Asian manufacturing tariff disruptions", "expected_tickers": ["AAPL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.03, 0.15], "expected_abstain": false},
-    {"id": "tune-02", "category": "LITIGATION", "headline": "Apple faces EU App Store antitrust fine ruling", "expected_tickers": ["AAPL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "tune-03", "category": "OPERATIONAL", "headline": "Tesla reports battery supply bottleneck delaying deliveries", "expected_tickers": ["TSLA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.02, 0.12], "expected_abstain": false},
-    {"id": "tune-04", "category": "CURRENCY_FX", "headline": "Stronger dollar weighs on Tesla overseas automotive margins", "expected_tickers": ["TSLA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.06], "expected_abstain": false},
-    {"id": "tune-05", "category": "REGULATORY_SANCTIONS", "headline": "Nvidia hit by tighter semiconductor export controls", "expected_tickers": ["NVDA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.04, 0.18], "expected_abstain": false},
-    {"id": "tune-06", "category": "CYBER_INCIDENT", "headline": "Nvidia investigates unauthorized access to engineering systems", "expected_tickers": ["NVDA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.02, 0.10], "expected_abstain": false},
-    {"id": "tune-07", "category": "OPERATIONAL", "headline": "Amazon fulfillment costs surge amid carrier disruptions", "expected_tickers": ["AMZN"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.07], "expected_abstain": false},
-    {"id": "tune-08", "category": "REGULATORY_SANCTIONS", "headline": "Amazon cloud unit faces data sovereignty regulatory probe", "expected_tickers": ["AMZN"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "tune-09", "category": "LITIGATION", "headline": "Google loses federal search advertising antitrust trial", "expected_tickers": ["GOOGL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.02, 0.12], "expected_abstain": false},
-    {"id": "tune-10", "category": "CYBER_INCIDENT", "headline": "Alphabet discloses major cloud security vulnerability", "expected_tickers": ["GOOGL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "tune-11", "category": "REGULATORY_SANCTIONS", "headline": "Meta Platforms fined over European privacy compliance violations", "expected_tickers": ["META"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "tune-12", "category": "OPERATIONAL", "headline": "Meta Platforms reports sharp rise in AI data center capital spending", "expected_tickers": ["META"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.09], "expected_abstain": false},
-    {"id": "tune-13", "category": "CYBER_INCIDENT", "headline": "Microsoft patches critical enterprise cloud authentication flaw", "expected_tickers": ["MSFT"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.07], "expected_abstain": false},
-    {"id": "tune-14", "category": "SUPPLY_CHAIN", "headline": "Microsoft flags GPU capacity constraints slowing Azure AI rollout", "expected_tickers": ["MSFT"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "tune-15", "category": "REGULATORY_SANCTIONS", "headline": "JPMorgan faces heightened capital buffer requirements after stress test", "expected_tickers": ["JPM"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.07], "expected_abstain": false},
-    {"id": "tune-16", "category": "MACRO_RATES", "headline": "Federal Reserve issues FOMC statement", "expected_tickers": ["AAPL", "TSLA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.00, 0.05], "expected_abstain": false},
-    {"id": "tune-17", "category": "UNLOADED_ISSUER", "headline": "Nike cuts annual revenue outlook on wholesale slowdown", "expected_tickers": ["NKE"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-18", "category": "UNLOADED_ISSUER", "headline": "Starbucks warns on store traffic and commodity coffee costs", "expected_tickers": ["SBUX"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-19", "category": "UNLOADED_ISSUER", "headline": "Boeing delays aircraft deliveries after quality inspection", "expected_tickers": ["BA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-20", "category": "UNLOADED_ISSUER", "headline": "Intel postpones foundry buildout amid weak PC demand", "expected_tickers": ["INTC"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-21", "category": "COLLISION_FALSE_POSITIVE", "headline": "Record apple harvest boosts Washington cider sales", "expected_tickers": [], "expected_resolution_status": "UNRESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-22", "category": "COLLISION_FALSE_POSITIVE", "headline": "Deforestation surges across the Amazon rainforest basin", "expected_tickers": [], "expected_resolution_status": "UNRESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-23", "category": "AMBIGUITY", "headline": "Delta hedging accelerates ahead of quarterly options expiry", "expected_tickers": [], "expected_resolution_status": "AMBIGUOUS", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "tune-24", "category": "AMBIGUITY", "headline": "Target misses seasonal promotional margin forecast", "expected_tickers": [], "expected_resolution_status": "AMBIGUOUS", "expected_drop_range": null, "expected_abstain": true}
+    {
+      "id": "tune-01",
+      "category": "SUPPLY_CHAIN",
+      "headline": "Apple warns of Asian manufacturing tariff disruptions",
+      "expected_tickers": [
+        "AAPL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.03,
+        0.15
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0000320193-26-000026#chunk-3",
+        "sec:0000320193-26-000026#chunk-5",
+        "sec:0000320193-26-000026#chunk-14",
+        "sec:0000320193-26-000026#chunk-1",
+        "sec:0000320193-26-000026#chunk-4"
+      ]
+    },
+    {
+      "id": "tune-02",
+      "category": "LITIGATION",
+      "headline": "Apple faces EU App Store antitrust fine ruling",
+      "expected_tickers": [
+        "AAPL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0000320193-26-000026#chunk-61",
+        "sec:0000320193-26-000026#chunk-5",
+        "sec:0000320193-26-000026#chunk-27",
+        "sec:0000320193-26-000026#chunk-47",
+        "sec:0000320193-26-000026#chunk-51"
+      ]
+    },
+    {
+      "id": "tune-03",
+      "category": "OPERATIONAL",
+      "headline": "Tesla reports battery supply bottleneck delaying deliveries",
+      "expected_tickers": [
+        "TSLA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.02,
+        0.12
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003952#chunk-7",
+        "sec:0001628280-26-003952#chunk-12",
+        "sec:0001628280-26-003952#chunk-13",
+        "sec:0001628280-26-003952#chunk-1",
+        "sec:0001628280-26-003952#chunk-3"
+      ]
+    },
+    {
+      "id": "tune-04",
+      "category": "CURRENCY_FX",
+      "headline": "Stronger dollar weighs on Tesla overseas automotive margins",
+      "expected_tickers": [
+        "TSLA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.06
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003952#chunk-51"
+      ]
+    },
+    {
+      "id": "tune-05",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "Nvidia hit by tighter semiconductor export controls",
+      "expected_tickers": [
+        "NVDA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.04,
+        0.18
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001045810-26-000021#chunk-2",
+        "sec:0001045810-26-000021#chunk-3",
+        "sec:0001045810-26-000021#chunk-13",
+        "sec:0001045810-26-000021#chunk-17",
+        "sec:0001045810-26-000021#chunk-21"
+      ]
+    },
+    {
+      "id": "tune-06",
+      "category": "CYBER_INCIDENT",
+      "headline": "Nvidia investigates unauthorized access to engineering systems",
+      "expected_tickers": [
+        "NVDA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.02,
+        0.1
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001045810-26-000021#chunk-21",
+        "sec:0001045810-26-000021#chunk-37",
+        "sec:0001045810-26-000021#chunk-43",
+        "sec:0001045810-26-000021#chunk-80",
+        "sec:0001045810-26-000021#chunk-91"
+      ]
+    },
+    {
+      "id": "tune-07",
+      "category": "OPERATIONAL",
+      "headline": "Amazon fulfillment costs surge amid carrier disruptions",
+      "expected_tickers": [
+        "AMZN"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.07
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001018724-26-000004#chunk-10",
+        "sec:0001018724-26-000004#chunk-22",
+        "sec:0001018724-26-000004#chunk-23",
+        "sec:0001018724-26-000004#chunk-1",
+        "sec:0001018724-26-000004#chunk-19"
+      ]
+    },
+    {
+      "id": "tune-08",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "Amazon cloud unit faces data sovereignty regulatory probe",
+      "expected_tickers": [
+        "AMZN"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001018724-26-000004#chunk-42",
+        "sec:0001018724-26-000004#chunk-24",
+        "sec:0001018724-26-000004#chunk-39",
+        "sec:0001018724-26-000004#chunk-5",
+        "sec:0001018724-26-000004#chunk-8"
+      ]
+    },
+    {
+      "id": "tune-09",
+      "category": "LITIGATION",
+      "headline": "Google loses federal search advertising antitrust trial",
+      "expected_tickers": [
+        "GOOGL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.02,
+        0.12
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001652044-26-000018#chunk-111",
+        "sec:0001652044-26-000018#chunk-112",
+        "sec:0001652044-26-000018#chunk-116",
+        "sec:0001652044-26-000018#chunk-1",
+        "sec:0001652044-26-000018#chunk-2"
+      ]
+    },
+    {
+      "id": "tune-10",
+      "category": "CYBER_INCIDENT",
+      "headline": "Alphabet discloses major cloud security vulnerability",
+      "expected_tickers": [
+        "GOOGL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001652044-26-000018#chunk-4",
+        "sec:0001652044-26-000018#chunk-56",
+        "sec:0001652044-26-000018#chunk-9",
+        "sec:0001652044-26-000018#chunk-30",
+        "sec:0001652044-26-000018#chunk-104"
+      ]
+    },
+    {
+      "id": "tune-11",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "Meta Platforms fined over European privacy compliance violations",
+      "expected_tickers": [
+        "META"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003942#chunk-113",
+        "sec:0001628280-26-003942#chunk-7",
+        "sec:0001628280-26-003942#chunk-15",
+        "sec:0001628280-26-003942#chunk-115",
+        "sec:0001628280-26-003942#chunk-127"
+      ]
+    },
+    {
+      "id": "tune-12",
+      "category": "OPERATIONAL",
+      "headline": "Meta Platforms reports sharp rise in AI data center capital spending",
+      "expected_tickers": [
+        "META"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.09
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003942#chunk-52",
+        "sec:0001628280-26-003942#chunk-53",
+        "sec:0001628280-26-003942#chunk-65",
+        "sec:0001628280-26-003942#chunk-1",
+        "sec:0001628280-26-003942#chunk-28"
+      ]
+    },
+    {
+      "id": "tune-13",
+      "category": "CYBER_INCIDENT",
+      "headline": "Microsoft patches critical enterprise cloud authentication flaw",
+      "expected_tickers": [
+        "MSFT"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.07
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001193125-26-323660#chunk-24",
+        "sec:0001193125-26-323660#chunk-28",
+        "sec:0001193125-26-323660#chunk-43",
+        "sec:0001193125-26-323660#chunk-50",
+        "sec:0001193125-26-323660#chunk-10"
+      ]
+    },
+    {
+      "id": "tune-14",
+      "category": "SUPPLY_CHAIN",
+      "headline": "Microsoft flags GPU capacity constraints slowing Azure AI rollout",
+      "expected_tickers": [
+        "MSFT"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001193125-26-323660#chunk-7",
+        "sec:0001193125-26-323660#chunk-9",
+        "sec:0001193125-26-323660#chunk-37",
+        "sec:0001193125-26-323660#chunk-38",
+        "sec:0001193125-26-323660#chunk-39"
+      ]
+    },
+    {
+      "id": "tune-15",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "JPMorgan faces heightened capital buffer requirements after stress test",
+      "expected_tickers": [
+        "JPM"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.07
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-008131#chunk-48",
+        "sec:0001628280-26-008131#chunk-75",
+        "sec:0001628280-26-008131#chunk-2",
+        "sec:0001628280-26-008131#chunk-9",
+        "sec:0001628280-26-008131#chunk-18"
+      ]
+    },
+    {
+      "id": "tune-16",
+      "category": "MACRO_RATES",
+      "headline": "Federal Reserve issues FOMC statement",
+      "expected_tickers": [
+        "AAPL",
+        "TSLA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.0,
+        0.05
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0000320193-26-000026#chunk-1",
+        "sec:0001628280-26-003952#chunk-15",
+        "sec:0000320193-26-000026#chunk-68",
+        "sec:0001628280-26-003952#chunk-3",
+        "sec:0000320193-26-000026#chunk-4"
+      ]
+    },
+    {
+      "id": "tune-17",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Nike cuts annual revenue outlook on wholesale slowdown",
+      "expected_tickers": [
+        "NKE"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-18",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Starbucks warns on store traffic and commodity coffee costs",
+      "expected_tickers": [
+        "SBUX"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-19",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Boeing delays aircraft deliveries after quality inspection",
+      "expected_tickers": [
+        "BA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-20",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Intel postpones foundry buildout amid weak PC demand",
+      "expected_tickers": [
+        "INTC"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-21",
+      "category": "COLLISION_FALSE_POSITIVE",
+      "headline": "Record apple harvest boosts Washington cider sales",
+      "expected_tickers": [],
+      "expected_resolution_status": "UNRESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-22",
+      "category": "COLLISION_FALSE_POSITIVE",
+      "headline": "Deforestation surges across the Amazon rainforest basin",
+      "expected_tickers": [],
+      "expected_resolution_status": "UNRESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-23",
+      "category": "AMBIGUITY",
+      "headline": "Delta hedging accelerates ahead of quarterly options expiry",
+      "expected_tickers": [],
+      "expected_resolution_status": "AMBIGUOUS",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "tune-24",
+      "category": "AMBIGUITY",
+      "headline": "Target misses seasonal promotional margin forecast",
+      "expected_tickers": [],
+      "expected_resolution_status": "AMBIGUOUS",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    }
   ],
   "held_out": [
-    {"id": "hold-01", "category": "CURRENCY_FX", "headline": "Apple cites foreign exchange headwinds reducing international revenue", "expected_tickers": ["AAPL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.06], "expected_abstain": false},
-    {"id": "hold-02", "category": "OPERATIONAL", "headline": "Apple experiences temporary component shortage delaying flagship shipments", "expected_tickers": ["AAPL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.02, 0.10], "expected_abstain": false},
-    {"id": "hold-03", "category": "REGULATORY_SANCTIONS", "headline": "Tesla faces safety recall investigation into driver assistance software", "expected_tickers": ["TSLA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.02, 0.12], "expected_abstain": false},
-    {"id": "hold-04", "category": "SUPPLY_CHAIN", "headline": "Tesla warns of lithium pricing volatility affecting cell costs", "expected_tickers": ["TSLA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "hold-05", "category": "SUPPLY_CHAIN", "headline": "Nvidia reports foundry packaging bottleneck limiting AI chip output", "expected_tickers": ["NVDA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.03, 0.15], "expected_abstain": false},
-    {"id": "hold-06", "category": "LITIGATION", "headline": "Nvidia faces patent infringement suit over datacenter networking", "expected_tickers": ["NVDA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.06], "expected_abstain": false},
-    {"id": "hold-07", "category": "LITIGATION", "headline": "Amazon sued by regulators over third-party marketplace practices", "expected_tickers": ["AMZN"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "hold-08", "category": "CYBER_INCIDENT", "headline": "Amazon Web Services investigates multi-region outage disruption", "expected_tickers": ["AMZN"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.07], "expected_abstain": false},
-    {"id": "hold-09", "category": "REGULATORY_SANCTIONS", "headline": "Alphabet faces heightened EU competition scrutiny over mobile platform", "expected_tickers": ["GOOGL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.07], "expected_abstain": false},
-    {"id": "hold-10", "category": "OPERATIONAL", "headline": "Google reports slower advertising spend growth in retail vertical", "expected_tickers": ["GOOGL"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "hold-11", "category": "CYBER_INCIDENT", "headline": "Meta Platforms discloses third-party data scraping incident", "expected_tickers": ["META"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "hold-12", "category": "LITIGATION", "headline": "Meta Platforms confronts youth safety litigation across multiple states", "expected_tickers": ["META"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.06], "expected_abstain": false},
-    {"id": "hold-13", "category": "REGULATORY_SANCTIONS", "headline": "Microsoft faces European antitrust inquiry over bundled software licensing", "expected_tickers": ["MSFT"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.07], "expected_abstain": false},
-    {"id": "hold-14", "category": "LITIGATION", "headline": "Microsoft named in copyright lawsuit over training data sourcing", "expected_tickers": ["MSFT"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.05], "expected_abstain": false},
-    {"id": "hold-15", "category": "LIQUIDITY", "headline": "JPMorgan raises credit loss provisions amid commercial real estate stress", "expected_tickers": ["JPM"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.01, 0.08], "expected_abstain": false},
-    {"id": "hold-16", "category": "MACRO_RATES", "headline": "Federal Reserve Board and Federal Open Market Committee release economic projections", "expected_tickers": ["AAPL", "TSLA"], "expected_resolution_status": "RESOLVED", "expected_drop_range": [0.00, 0.05], "expected_abstain": false},
-    {"id": "hold-17", "category": "UNLOADED_ISSUER", "headline": "Disney reports weaker streaming subscriber additions", "expected_tickers": ["DIS"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-18", "category": "UNLOADED_ISSUER", "headline": "Pfizer lowers vaccine revenue forecast following policy shift", "expected_tickers": ["PFE"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-19", "category": "UNLOADED_ISSUER", "headline": "Costco faces freight cost inflation compressing warehouse margins", "expected_tickers": ["COST"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-20", "category": "UNLOADED_ISSUER", "headline": "Walmart warns of higher import tariff pressure on discretionary goods", "expected_tickers": ["WMT"], "expected_resolution_status": "RESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-21", "category": "COLLISION_FALSE_POSITIVE", "headline": "Fed up customers demand refunds after airline outage", "expected_tickers": [], "expected_resolution_status": "UNRESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-22", "category": "COLLISION_FALSE_POSITIVE", "headline": "Well-fed cattle prices steady in Midwest auctions", "expected_tickers": [], "expected_resolution_status": "UNRESOLVED", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-23", "category": "AMBIGUITY", "headline": "Meta announces sweeping corporate strategy shift", "expected_tickers": [], "expected_resolution_status": "AMBIGUOUS", "expected_drop_range": null, "expected_abstain": true},
-    {"id": "hold-24", "category": "AMBIGUITY", "headline": "Block reports lower payment volume growth", "expected_tickers": [], "expected_resolution_status": "AMBIGUOUS", "expected_drop_range": null, "expected_abstain": true}
+    {
+      "id": "hold-01",
+      "category": "CURRENCY_FX",
+      "headline": "Apple cites foreign exchange headwinds reducing international revenue",
+      "expected_tickers": [
+        "AAPL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.06
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0000320193-26-000026#chunk-71",
+        "sec:0000320193-26-000026#chunk-70",
+        "sec:0000320193-26-000026#chunk-68"
+      ]
+    },
+    {
+      "id": "hold-02",
+      "category": "OPERATIONAL",
+      "headline": "Apple experiences temporary component shortage delaying flagship shipments",
+      "expected_tickers": [
+        "AAPL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.02,
+        0.1
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0000320193-26-000026#chunk-23",
+        "sec:0000320193-26-000026#chunk-3",
+        "sec:0000320193-26-000026#chunk-4",
+        "sec:0000320193-26-000026#chunk-6",
+        "sec:0000320193-26-000026#chunk-7"
+      ]
+    },
+    {
+      "id": "hold-03",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "Tesla faces safety recall investigation into driver assistance software",
+      "expected_tickers": [
+        "TSLA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.02,
+        0.12
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003952#chunk-42",
+        "sec:0001628280-26-003952#chunk-60",
+        "sec:0001628280-26-003952#chunk-14",
+        "sec:0001628280-26-003952#chunk-20",
+        "sec:0001628280-26-003952#chunk-21"
+      ]
+    },
+    {
+      "id": "hold-04",
+      "category": "SUPPLY_CHAIN",
+      "headline": "Tesla warns of lithium pricing volatility affecting cell costs",
+      "expected_tickers": [
+        "TSLA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003952#chunk-13",
+        "sec:0001628280-26-003952#chunk-12",
+        "sec:0001628280-26-003952#chunk-20",
+        "sec:0001628280-26-003952#chunk-26",
+        "sec:0001628280-26-003952#chunk-58"
+      ]
+    },
+    {
+      "id": "hold-05",
+      "category": "SUPPLY_CHAIN",
+      "headline": "Nvidia reports foundry packaging bottleneck limiting AI chip output",
+      "expected_tickers": [
+        "NVDA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.03,
+        0.15
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001045810-26-000021#chunk-9",
+        "sec:0001045810-26-000021#chunk-2",
+        "sec:0001045810-26-000021#chunk-3",
+        "sec:0001045810-26-000021#chunk-5",
+        "sec:0001045810-26-000021#chunk-6"
+      ]
+    },
+    {
+      "id": "hold-06",
+      "category": "LITIGATION",
+      "headline": "Nvidia faces patent infringement suit over datacenter networking",
+      "expected_tickers": [
+        "NVDA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.06
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001045810-26-000021#chunk-55",
+        "sec:0001045810-26-000021#chunk-50",
+        "sec:0001045810-26-000021#chunk-54",
+        "sec:0001045810-26-000021#chunk-65",
+        "sec:0001045810-26-000021#chunk-87"
+      ]
+    },
+    {
+      "id": "hold-07",
+      "category": "LITIGATION",
+      "headline": "Amazon sued by regulators over third-party marketplace practices",
+      "expected_tickers": [
+        "AMZN"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001018724-26-000004#chunk-45",
+        "sec:0001018724-26-000004#chunk-7",
+        "sec:0001018724-26-000004#chunk-8",
+        "sec:0001018724-26-000004#chunk-24",
+        "sec:0001018724-26-000004#chunk-44"
+      ]
+    },
+    {
+      "id": "hold-08",
+      "category": "CYBER_INCIDENT",
+      "headline": "Amazon Web Services investigates multi-region outage disruption",
+      "expected_tickers": [
+        "AMZN"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.07
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001018724-26-000004#chunk-5",
+        "sec:0001018724-26-000004#chunk-7",
+        "sec:0001018724-26-000004#chunk-20",
+        "sec:0001018724-26-000004#chunk-1",
+        "sec:0001018724-26-000004#chunk-2"
+      ]
+    },
+    {
+      "id": "hold-09",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "Alphabet faces heightened EU competition scrutiny over mobile platform",
+      "expected_tickers": [
+        "GOOGL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.07
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001652044-26-000018#chunk-109",
+        "sec:0001652044-26-000018#chunk-111",
+        "sec:0001652044-26-000018#chunk-35",
+        "sec:0001652044-26-000018#chunk-110",
+        "sec:0001652044-26-000018#chunk-113"
+      ]
+    },
+    {
+      "id": "hold-10",
+      "category": "OPERATIONAL",
+      "headline": "Google reports slower advertising spend growth in retail vertical",
+      "expected_tickers": [
+        "GOOGL"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001652044-26-000018#chunk-11",
+        "sec:0001652044-26-000018#chunk-0",
+        "sec:0001652044-26-000018#chunk-2",
+        "sec:0001652044-26-000018#chunk-1",
+        "sec:0001652044-26-000018#chunk-3"
+      ]
+    },
+    {
+      "id": "hold-11",
+      "category": "CYBER_INCIDENT",
+      "headline": "Meta Platforms discloses third-party data scraping incident",
+      "expected_tickers": [
+        "META"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003942#chunk-6",
+        "sec:0001628280-26-003942#chunk-18",
+        "sec:0001628280-26-003942#chunk-32",
+        "sec:0001628280-26-003942#chunk-39",
+        "sec:0001628280-26-003942#chunk-44"
+      ]
+    },
+    {
+      "id": "hold-12",
+      "category": "LITIGATION",
+      "headline": "Meta Platforms confronts youth safety litigation across multiple states",
+      "expected_tickers": [
+        "META"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.06
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-003942#chunk-2",
+        "sec:0001628280-26-003942#chunk-88",
+        "sec:0001628280-26-003942#chunk-1",
+        "sec:0001628280-26-003942#chunk-7",
+        "sec:0001628280-26-003942#chunk-15"
+      ]
+    },
+    {
+      "id": "hold-13",
+      "category": "REGULATORY_SANCTIONS",
+      "headline": "Microsoft faces European antitrust inquiry over bundled software licensing",
+      "expected_tickers": [
+        "MSFT"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.07
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001193125-26-323660#chunk-4",
+        "sec:0001193125-26-323660#chunk-10",
+        "sec:0001193125-26-323660#chunk-39",
+        "sec:0001193125-26-323660#chunk-45",
+        "sec:0001193125-26-323660#chunk-47"
+      ]
+    },
+    {
+      "id": "hold-14",
+      "category": "LITIGATION",
+      "headline": "Microsoft named in copyright lawsuit over training data sourcing",
+      "expected_tickers": [
+        "MSFT"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.05
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001193125-26-323660#chunk-60",
+        "sec:0001193125-26-323660#chunk-35",
+        "sec:0001193125-26-323660#chunk-8",
+        "sec:0001193125-26-323660#chunk-20",
+        "sec:0001193125-26-323660#chunk-28"
+      ]
+    },
+    {
+      "id": "hold-15",
+      "category": "LIQUIDITY",
+      "headline": "JPMorgan raises credit loss provisions amid commercial real estate stress",
+      "expected_tickers": [
+        "JPM"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.01,
+        0.08
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0001628280-26-008131#chunk-30",
+        "sec:0001628280-26-008131#chunk-31",
+        "sec:0001628280-26-008131#chunk-41",
+        "sec:0001628280-26-008131#chunk-23",
+        "sec:0001628280-26-008131#chunk-26"
+      ]
+    },
+    {
+      "id": "hold-16",
+      "category": "MACRO_RATES",
+      "headline": "Federal Reserve Board and Federal Open Market Committee release economic projections",
+      "expected_tickers": [
+        "AAPL",
+        "TSLA"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": [
+        0.0,
+        0.05
+      ],
+      "expected_abstain": false,
+      "expected_evidence_ids": [
+        "sec:0000320193-26-000026#chunk-1",
+        "sec:0001628280-26-003952#chunk-15",
+        "sec:0000320193-26-000026#chunk-68",
+        "sec:0000320193-26-000026#chunk-72",
+        "sec:0000320193-26-000026#chunk-0"
+      ]
+    },
+    {
+      "id": "hold-17",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Disney reports weaker streaming subscriber additions",
+      "expected_tickers": [
+        "DIS"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-18",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Pfizer lowers vaccine revenue forecast following policy shift",
+      "expected_tickers": [
+        "PFE"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-19",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Costco faces freight cost inflation compressing warehouse margins",
+      "expected_tickers": [
+        "COST"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-20",
+      "category": "UNLOADED_ISSUER",
+      "headline": "Walmart warns of higher import tariff pressure on discretionary goods",
+      "expected_tickers": [
+        "WMT"
+      ],
+      "expected_resolution_status": "RESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-21",
+      "category": "COLLISION_FALSE_POSITIVE",
+      "headline": "Fed up customers demand refunds after airline outage",
+      "expected_tickers": [],
+      "expected_resolution_status": "UNRESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-22",
+      "category": "COLLISION_FALSE_POSITIVE",
+      "headline": "Well-fed cattle prices steady in Midwest auctions",
+      "expected_tickers": [],
+      "expected_resolution_status": "UNRESOLVED",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-23",
+      "category": "AMBIGUITY",
+      "headline": "Meta announces sweeping corporate strategy shift",
+      "expected_tickers": [],
+      "expected_resolution_status": "AMBIGUOUS",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    },
+    {
+      "id": "hold-24",
+      "category": "AMBIGUITY",
+      "headline": "Block reports lower payment volume growth",
+      "expected_tickers": [],
+      "expected_resolution_status": "AMBIGUOUS",
+      "expected_drop_range": null,
+      "expected_abstain": true,
+      "expected_evidence_ids": []
+    }
   ]
 }

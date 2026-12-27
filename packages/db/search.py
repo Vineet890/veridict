@@ -35,7 +35,7 @@ def build_or_tsquery(query: str) -> str | None:
     return " | ".join(tokens)
 
 VECTOR_SQL = """
-    SELECT c.id, c.content, c.section, c.document_id, c.content_hash,
+    SELECT c.id, c.chunk_index, c.content, c.section, c.document_id, c.content_hash,
            c.embedding_model, c.metadata AS chunk_metadata,
            d.source_id, d.title, d.source_type, d.url, d.published_at, d.ingested_at,
            d.metadata,
@@ -50,7 +50,7 @@ VECTOR_SQL = """
 """
 
 LEXICAL_SQL = """
-    SELECT c.id, c.content, c.section, c.document_id, c.content_hash,
+    SELECT c.id, c.chunk_index, c.content, c.section, c.document_id, c.content_hash,
            c.embedding_model, c.metadata AS chunk_metadata,
            d.source_id, d.title, d.source_type, d.url, d.published_at, d.ingested_at,
            d.metadata,
