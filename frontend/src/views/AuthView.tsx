@@ -96,7 +96,7 @@ export function AuthView({
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
                   spellCheck={false}
-                  placeholder="name"
+                  placeholder="Enter your username"
                   className="h-10"
                   required
                 />

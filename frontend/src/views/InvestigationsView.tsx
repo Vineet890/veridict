@@ -183,6 +183,21 @@ export function InvestigationsView({
   }));
   const maxSevLoss = Math.max(...lossBySev.map((d) => d.amount), 1);
 
+  const exposureByIssuer = useMemo(() => {
+    const map = new Map<string, { ticker: string; amount: number; count: number }>();
+    for (const e of enriched) {
+      const ticker = e.item.affected_tickers[0] || "Unlisted";
+      const cur = map.get(ticker) ?? { ticker, amount: 0, count: 0 };
+      cur.amount += e.lossNum;
+      cur.count += 1;
+      map.set(ticker, cur);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount || b.count - a.count)
+      .slice(0, 6);
+  }, [enriched]);
+  const maxIssuerLoss = Math.max(...exposureByIssuer.map((d) => d.amount), 1);
+
   const sortIcon = (key: SortKey) => {
     if (sortKey !== key) return null;
     return sortDir === "asc" ? (
@@ -521,6 +536,51 @@ export function InvestigationsView({
           </div>
         </aside>
       </div>
+
+      {/* ROW 2.5 — Exposure by issuer visual breakdown (single accent leads) */}
+      {exposureByIssuer.length > 0 && (
+        <section className="surface-sheet p-5">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="micro-label text-foreground">Exposure by issuer</h2>
+            <span className="mono text-[11.5px] text-muted-foreground">
+              Total ${totalLoss.toFixed(2)} across {exposureByIssuer.length} issuer{exposureByIssuer.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <div className="space-y-3">
+            {exposureByIssuer.map((row, idx) => {
+              const pct = totalLoss > 0 ? (row.amount / totalLoss) * 100 : 0;
+              const barPct = row.amount > 0 ? Math.max(4, (row.amount / maxIssuerLoss) * 100) : 0;
+              const isLead = idx === 0 && row.amount > 0;
+              return (
+                <button
+                  key={row.ticker}
+                  type="button"
+                  onClick={() => onSearchChange(row.ticker === "Unlisted" ? "" : row.ticker)}
+                  className="group grid w-full cursor-pointer grid-cols-[88px_1fr_92px_56px] items-center gap-3 text-left transition-opacity duration-[150ms] hover:opacity-85 sm:gap-4"
+                >
+                  <span className="mono truncate text-[12.5px] font-medium text-foreground">
+                    {row.ticker}
+                  </span>
+                  <span className="h-2 w-full overflow-hidden rounded-[4px] bg-secondary">
+                    <span
+                      className={`block h-full rounded-[4px] ${
+                        isLead ? "bg-signal" : "bg-foreground/45"
+                      }`}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </span>
+                  <span className="num text-[12.5px] font-medium text-foreground">
+                    ${row.amount.toFixed(2)}
+                  </span>
+                  <span className="num text-[11.5px] text-muted-foreground">
+                    {pct.toFixed(0)}%
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* ROW 3 — Balanced full-width lower band (Filings + Live Pipeline Status) */}
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">

@@ -201,11 +201,14 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      } else if (e.key === "Escape" && showCreate && !paletteOpen) {
+        setShowCreate(false);
+        setJobStatus(null);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [actor]);
+  }, [actor, showCreate, paletteOpen]);
 
   // Keep view synced with URL hash for refresh & back/forward navigation
   useEffect(() => {
@@ -679,32 +682,67 @@ export default function App() {
         )}
 
         {showCreate && view === "list" && (
-          <div className="mx-auto w-full max-w-[1440px] px-6 pt-6 lg:px-9">
-            <PortfolioEditor
-              headline={headline}
-              onHeadlineChange={(v) => {
-                submitKeyRef.current = null;
-                setHeadline(v);
-              }}
-              portfolioName={portfolioName}
-              onPortfolioNameChange={(v) => {
-                submitKeyRef.current = null;
-                setPortfolioName(v);
-              }}
-              positions={positions}
-              onPositionsChange={(next) => {
-                submitKeyRef.current = null;
-                setPositions(next);
-              }}
-              disabled={actor.role === "viewer"}
-              submitting={submitting}
-              jobStatus={jobStatus}
-              onSubmit={handleCreateInvestigation}
-              onCancel={() => {
+          <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
+            <button
+              type="button"
+              className="flex-1 cursor-default"
+              aria-label="Close new investigation"
+              onClick={() => {
                 setShowCreate(false);
                 setJobStatus(null);
               }}
             />
+            <aside
+              className="drawer-in flex h-full w-full max-w-[580px] flex-col overflow-hidden overscroll-contain border-l border-border bg-card shadow-[var(--shadow-window)]"
+              role="dialog"
+              aria-modal="true"
+              aria-label="New investigation"
+            >
+              <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-border px-6">
+                <span className="text-[14px] font-medium text-foreground">
+                  New investigation
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => {
+                    setShowCreate(false);
+                    setJobStatus(null);
+                  }}
+                  aria-label="Close"
+                >
+                  <X />
+                </Button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-6">
+                <PortfolioEditor
+                  embedded
+                  headline={headline}
+                  onHeadlineChange={(v) => {
+                    submitKeyRef.current = null;
+                    setHeadline(v);
+                  }}
+                  portfolioName={portfolioName}
+                  onPortfolioNameChange={(v) => {
+                    submitKeyRef.current = null;
+                    setPortfolioName(v);
+                  }}
+                  positions={positions}
+                  onPositionsChange={(next) => {
+                    submitKeyRef.current = null;
+                    setPositions(next);
+                  }}
+                  disabled={actor.role === "viewer"}
+                  submitting={submitting}
+                  jobStatus={jobStatus}
+                  onSubmit={handleCreateInvestigation}
+                  onCancel={() => {
+                    setShowCreate(false);
+                    setJobStatus(null);
+                  }}
+                />
+              </div>
+            </aside>
           </div>
         )}
 

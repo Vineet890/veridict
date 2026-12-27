@@ -377,7 +377,7 @@ function NotificationsDrawer({
                                   onClose();
                                 }}
                               >
-                                Open case →
+                                Open case
                               </button>
                             )}
                             {issuer && typeof ev.data?.investigation_id !== "string" && (
@@ -385,7 +385,7 @@ function NotificationsDrawer({
                                 className="ml-auto cursor-pointer text-[11.5px] font-medium text-muted-foreground hover:text-foreground"
                                 onClick={() => openIssuer(issuer)}
                               >
-                                View filings →
+                                View filings
                               </button>
                             )}
                           </div>
