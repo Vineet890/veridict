@@ -63,7 +63,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
       )}
 
       {error && (
-        <div className="border-l-2 border-destructive bg-destructive/6 px-4 py-3 text-[13px] text-destructive">
+        <div className="rounded-[8px] border border-destructive/30 bg-destructive/8 px-4 py-3 text-[13px] text-destructive">
           {error}
         </div>
       )}
@@ -79,22 +79,30 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
 
       {data && (
         <>
-          <div className="kpi-strip grid-cols-2 lg:grid-cols-4">
-            <div className="p-5">
+          <div
+            className={
+              embedded
+                ? "grid grid-cols-2 divide-y divide-border border-b border-border pb-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+                : "kpi-strip grid-cols-2 lg:grid-cols-4"
+            }
+          >
+            <div className={embedded ? "py-3 pr-4" : "p-5"}>
               <div className="metric-label">Trace ID</div>
               <div className="metric-value truncate text-[18px] leading-7">
                 {data.trace.trace_id}
               </div>
-              <div className="metric-meta capitalize">Status: {data.trace.status}</div>
+              <div className="metric-meta">
+                Status: {data.trace.status.toLowerCase() === "ok" ? "OK" : data.trace.status}
+              </div>
             </div>
-            <div className="border-l border-border p-5">
+            <div className={embedded ? "border-l border-border py-3 pl-4 lg:px-4" : "border-l border-border p-5"}>
               <div className="metric-label">Duration</div>
               <div className="metric-value text-[24px] leading-7">
                 {(data.trace.total_latency_ms ?? 0).toFixed(0)} ms
               </div>
               <div className="metric-meta">{data.spans.length} steps</div>
             </div>
-            <div className="border-t border-border p-5 lg:border-l lg:border-t-0">
+            <div className={embedded ? "border-t border-border py-3 pr-4 lg:border-l lg:border-t-0 lg:px-4" : "border-t border-border p-5 lg:border-l lg:border-t-0"}>
               <div className="metric-label">Tokens</div>
               <div className="metric-value text-[24px] leading-7">
                 {(data.trace.total_tokens_in + data.trace.total_tokens_out).toLocaleString()}
@@ -103,8 +111,8 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                 {data.trace.total_tokens_in} in · {data.trace.total_tokens_out} out
               </div>
             </div>
-            <div className="border-l border-t border-border p-5 lg:border-t-0">
-              <div className="metric-label">Est. Cost</div>
+            <div className={embedded ? "border-l border-t border-border py-3 pl-4 lg:border-t-0 lg:pr-0" : "border-l border-t border-border p-5 lg:border-t-0"}>
+              <div className="metric-label">Est. cost</div>
               <div className="metric-value text-[24px] leading-7">
                 ${data.trace.total_cost_usd.toFixed(6)}
               </div>
@@ -112,7 +120,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
             </div>
           </div>
 
-          <div className="surface-sheet overflow-hidden">
+          <div className={embedded ? "overflow-hidden" : "surface-sheet overflow-hidden"}>
             <div className="overflow-x-auto">
               <table className="data-table min-w-[640px]">
                 <thead>
@@ -121,7 +129,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                     <th className="w-[96px]">Status</th>
                     <th>Timeline</th>
                     <th className="w-[100px] text-right">Duration</th>
-                    <th className="w-[130px] text-right">Est. Cost</th>
+                    <th className="w-[128px] text-right">Est. cost</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -154,11 +162,11 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                                   : "destructive"
                             }
                           >
-                            {span.status}
+                            {span.status === "ok" ? "OK" : span.status}
                           </Badge>
                         </td>
                         <td>
-                          <div className="h-[3px] w-full rounded-full bg-secondary">
+                          <div className="h-1 w-full rounded-full bg-secondary">
                             <div
                               className={`h-full rounded-full ${
                                 span.kind === "gateway" ? "bg-signal" : "bg-foreground/65"

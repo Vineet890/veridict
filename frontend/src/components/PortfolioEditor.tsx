@@ -89,6 +89,7 @@ interface Props {
   jobStatus?: string | null;
   onSubmit: (e: FormEvent) => void;
   onCancel: () => void;
+  embedded?: boolean;
 }
 
 export function PortfolioEditor({
@@ -103,6 +104,7 @@ export function PortfolioEditor({
   jobStatus,
   onSubmit,
   onCancel,
+  embedded = false,
 }: Props) {
   const [saved, setSaved] = useState<SavedPortfolio[]>(() => loadSavedPortfolios());
   const [csvError, setCsvError] = useState<string | null>(null);
@@ -189,10 +191,10 @@ export function PortfolioEditor({
   return (
     <form
       onSubmit={onSubmit}
-      className="surface-sheet space-y-5 p-6"
+      className={embedded ? "space-y-5" : "surface-sheet space-y-5 p-6"}
     >
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="space-y-1.5 lg:col-span-8">
+      <div className={embedded ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4 lg:grid-cols-12"}>
+        <div className={embedded ? "space-y-1.5" : "space-y-1.5 lg:col-span-8"}>
           <label htmlFor="new-headline" className="micro-label block">
             Market event headline
           </label>
@@ -205,7 +207,7 @@ export function PortfolioEditor({
             required
           />
         </div>
-        <div className="space-y-1.5 lg:col-span-4">
+        <div className={embedded ? "space-y-1.5" : "space-y-1.5 lg:col-span-4"}>
           <label htmlFor="portfolio-name" className="micro-label block">
             Portfolio name
           </label>

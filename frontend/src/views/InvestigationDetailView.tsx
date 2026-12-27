@@ -120,10 +120,10 @@ export function InvestigationDetailView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button size="sm" variant="outline" disabled={!canAct} onClick={() => onReplay("exact")}>
+          <Button size="sm" variant="ghost" disabled={!canAct} onClick={() => onReplay("exact")}>
             Exact replay
           </Button>
-          <Button size="sm" variant="outline" disabled={!canAct} onClick={() => onReplay("re_evaluate")}>
+          <Button size="sm" variant="ghost" disabled={!canAct} onClick={() => onReplay("re_evaluate")}>
             Re-evaluate
           </Button>
           <Button
@@ -156,7 +156,7 @@ export function InvestigationDetailView({
       {/* Single grounded KPI strip */}
       <div className="kpi-strip grid-cols-1 md:grid-cols-3">
         <div className="p-5">
-          <div className="metric-label">Directional Exposure</div>
+          <div className="metric-label">Directional exposure</div>
           <div className="metric-value text-[26px]">${inv.expected_loss}</div>
           <div className="metric-meta">{inv.loss_pct_of_portfolio}% of portfolio value</div>
           <div className="mt-1 text-[11px] text-muted-foreground">
@@ -165,11 +165,18 @@ export function InvestigationDetailView({
         </div>
         <div className="border-t border-border p-5 md:border-l md:border-t-0">
           <div className="metric-label">Assessment</div>
-          <div className="metric-value text-[20px] leading-8">{inv.machine_outcome}</div>
+          <div className="metric-value text-[20px] leading-8">
+            {inv.machine_outcome
+              .toLowerCase()
+              .split("_")
+              .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+              .join(" ")
+              .replace(/^Review Required$/, "In review")}
+          </div>
           <div className="metric-meta">Entity status: {inv.resolution_status.toLowerCase()}</div>
         </div>
         <div className="border-t border-border p-5 md:border-l md:border-t-0">
-          <div className="metric-label">Policy Version</div>
+          <div className="metric-label">Policy version</div>
           <div className="metric-value text-[20px] leading-8">{inv.policy_version}</div>
           <div className="metric-meta">
             Owner {inv.owner_id} · {inv.created_at.slice(0, 10)}
@@ -213,7 +220,7 @@ export function InvestigationDetailView({
               <div className="space-y-4">
                 {inv.policy_reasons.length > 0 && (
                   <div className="rounded-[8px] border border-border bg-secondary/45 px-4 py-3">
-                    <div className="micro-label mb-1.5 text-foreground">Policy Rationale</div>
+                    <div className="micro-label mb-1.5 text-foreground">Policy rationale</div>
                     <ul className="space-y-1 text-[12.5px] text-muted-foreground">
                       {inv.policy_reasons.map((r, i) => (
                         <li key={i} className="flex gap-2">
@@ -386,7 +393,7 @@ export function InvestigationDetailView({
         {/* Grounded matching-height Issuer Dossier */}
         <aside className="surface-sheet flex flex-col divide-y divide-border xl:col-span-4">
           <section className="p-6">
-            <h2 className="micro-label mb-4 text-foreground">Issuer Profile</h2>
+            <h2 className="micro-label mb-4 text-foreground">Issuer profile</h2>
             {!primaryTicker ? (
               <p className="text-[13px] text-muted-foreground">
                 No issuer could be matched to this headline.
@@ -417,7 +424,7 @@ export function InvestigationDetailView({
 
           <section className="flex-1 p-6">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="micro-label text-foreground">Indexed Filings</h2>
+              <h2 className="micro-label text-foreground">Indexed filings</h2>
               {primaryTicker && (
                 <button
                   onClick={retryFilings}
