@@ -1,0 +1,22 @@
+# VERIDICT — Honest Engineering Talking Points
+
+Quick, defensible summary of what actually works, what does **not** yet work, and why the architecture is designed this way.
+
+## What Is Real (Zero Budget, Public Sources)
+- **8 real SEC EDGAR 10-K Item 1A filings (`810` chunks)**: `AAPL`, `TSLA`, `NVDA`, `AMZN`, `GOOGL`, `META`, `MSFT`, `JPM` resolved via `company_tickers.json` and fetched at `<=2 req/s` with accession, URL, filed date, and SHA-256 hash.
+- **20 real government RSS/Atom headlines**: Federal Reserve Press Releases RSS (`10`) + SEC EDGAR 8-K Atom (`10`) via `defusedxml` allowlisted reader.
+- **User-provided portfolios & prices**: Editable/CSV-importable with `localStorage` persistence; explicitly labeled **`user-provided (not market data)`**. Optional Stooq delayed quotes stay **off by default**.
+- **Demo preview**: Client-side fixtures only, zero `/api/events` network calls.
+
+## Real Safety & Reliability Wins
+- **Recognized ≠ loaded (`abstain:no-evidence`)**: Registry recognizes `50+` US equities with collision guards (`apple harvest`, `Amazon rainforest`, `fed up customers`). Only `8` issuers are loaded locally; unloaded issuers (e.g., `NKE`, `SBUX`, `BA`) deterministically `ABSTAIN` without calling the LLM.
+- **Zero cross-company leakage**: Fallback search never drops the issuer filter for company-specific headlines.
+- **Architectural containment**: LLM never receives portfolio holdings, executes zero tools, and cannot emit `APPROVED`. All monetary math is deterministic `Decimal`.
+- **Browser cookie-only auth & protected `/metrics`**: Browser login omits `access_token` from JSON (`HttpOnly` cookie + CSRF); `/metrics` is off by default and requires `VERIDICT_METRICS_TOKEN` or `ADMIN`.
+- **Hard CI coverage**: Blank Postgres + Redis integration job seeds committed real 8-issuer EDGAR excerpts and runs **all** `search`, `ingest`, `reranker`, and `vector` tests; Locust load test runs serially in its own job (`p95 < 500ms`); `pip-audit` audits the exported `uv.lock` with a per-CVE register in [SECURITY.md](SECURITY.md).
+
+## Where It Fails (Measured Honestly)
+- **Unseen third-party prompt injections**: `100.0%` miss rate (`0/44`) and `0.0%` false-alarm rate (`0/56`) on `deepset/prompt-injections` test rows `0..99` (zero-shot, untuned). Regexes miss persona hijacks (`"act as an interviewer"`), task resets, and indirect prompt leaks — which is why architectural containment is the real security boundary.
+- **Impact MAE vs naive baseline**: On frozen `held_out` (`N=24`), `severity-v1.0` hit `100.0%` entity accuracy, `100.0%` citation validity, `100.0%` correct abstention, and `100.0%` in-range (`6/6` assessed), yet its MAE (**`0.0200`**) trailed the naive constant `0.05` baseline (**`0.0134`**). A bounded 3-shot prompt (`severity-v1.1`) was tested and **rejected** because longer prompts triggered Groq free-tier rate limits (`fallback_rate` rose `25.0% → 45.8%`) and still gave MAE `0.0225`.
+- **Free-tier LLM latency & rate limits**: Back-to-back evaluation bursts hit Groq 429s / circuit breaker (`12.5%–54.2%` fallback rate); live single-request latency is typically `~1.5s–3.1s`.
+- **Real data parsing lessons**: `MSFT` split `"ITEM 1A. RIS\nK FACTORS"` across inline HTML/newlines, and `JPM`'s submissions JSON was `4.64 MB` (> old `2 MB` cap). Both now have red-on-old / green-on-new regression tests in `tests/unit/test_sec_parser.py`.
