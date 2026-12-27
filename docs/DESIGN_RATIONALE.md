@@ -2,9 +2,9 @@
 
 > **Decision-support demonstration — not a trading or investment instruction.**
 
-This document accompanies the VERIDICT frontend implementation matching [design.md](../design.md), including the anti-slop upgrades applied to elevate the interface from a generic dark SaaS template to an institutional financial control plane.
+This document records the earlier frontend design pass and anti-slop principles applied before the Obsidian/Alabaster monochrome polish pass.
 
-## 1. Anti-Slop Critique & Upgrades Over `design.md`
+## 1. Anti-Slop Critique & Design Upgrades
 
 Several details in typical "dark cyan institutional" briefs still converge on recognizable AI-template patterns. Four concrete rules were enforced across the build:
 
