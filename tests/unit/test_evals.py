@@ -154,6 +154,50 @@ def test_compare_eval_baseline_fails_on_broken_model_mutation(monkeypatch, tmp_p
     assert gate_mod.main() == 1
 
 
+def test_broken_assessor_mutation_fails_eval_and_gate(monkeypatch, tmp_path) -> None:
+    """Broken ASSESSOR (always abstaining / fabricating citations) must fail gate."""
+    import importlib
+
+    dataset = {
+        "dataset_version": "2.1",
+        "cases": [
+            {
+                "id": "case-001",
+                "category": "SUPPLY_CHAIN",
+                "headline": "Apple faces new supply chain sanctions",
+                "expected_tickers": ["AAPL"],
+                "expected_resolution_status": "RESOLVED",
+                "expected_evidence_ids": ["doc-aapl-supply"],
+                "expected_drop_range": [0.05, 0.30],
+                "expected_abstain": False,
+            }
+        ],
+    }
+
+    # Assessor always abstains and emits a fabricated citation ID.
+    summary = evaluate_dataset(
+        dataset,
+        retriever=lambda h, t, k: ["doc-aapl-supply"],
+        assessor=lambda case, retrieved: {
+            "schema_valid": True,
+            "abstain": True,
+            "evidence_refs": ["fabricated-ev-99"],
+            "drop_fraction": None,
+        },
+    )
+    assert summary["citation_validity_rate"] == 0.0
+    assert summary["false_abstention_rate"] == 1.0
+    assert summary["impact_range_accuracy"] is None
+
+    monkeypatch.setenv("VERIDICT_EVAL_MODE", "cassette")
+    import scripts.compare_eval_baseline as gate_mod
+
+    importlib.reload(gate_mod)
+    monkeypatch.setattr(gate_mod, "REPORT_PATH", tmp_path / "eval_report.md")
+    monkeypatch.setattr(gate_mod, "run_evals", lambda: summary)
+    assert gate_mod.main() == 1
+
+
 def test_lexical_corpus_retriever_does_not_cheat() -> None:
     corpus = {
         "doc-supply": {"title": "Apple 10-K", "section": "Risk", "content": "Asian supply chain sanctions disrupt manufacturing"},

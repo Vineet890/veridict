@@ -72,7 +72,10 @@ class Settings(BaseModel):
     retrieval_candidates: int = Field(default=20, ge=1, le=50)
     rerank_pool_size: int = Field(default=20, ge=1, le=50)
     retrieval_top_k: int = Field(default=3, ge=1, le=10)
-    rerank_min_score: float = Field(default=-6.0, ge=-20.0, le=20.0)
+    # Empirically calibrated on real SEC 10-K Item 1A chunks with
+    # cross-encoder/ms-marco-MiniLM-L-6-v2 (real matches scored -1.4..-8.6;
+    # unrelated passages like API-key rotation scored <= -9.4).
+    rerank_min_score: float = Field(default=-9.0, ge=-20.0, le=20.0)
 
     llm_primary_provider: str = "groq"
     llm_primary_model: str = "openai/gpt-oss-20b"
@@ -81,7 +84,9 @@ class Settings(BaseModel):
     llm_fallback_url: str | None = None
     llm_fallback_allowed_hosts: list[str] = Field(default_factory=list)
     llm_timeout_seconds: float = Field(default=20.0, gt=0.1, le=120.0)
-    llm_max_tokens: int = Field(default=512, ge=32, le=4096)
+    # Reasoning models (e.g. openai/gpt-oss-20b) emit reasoning tokens before JSON;
+    # 512 starved the answer body and returned empty text.
+    llm_max_tokens: int = Field(default=2048, ge=32, le=4096)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_max_prompt_chars: int = Field(default=24000, ge=500, le=100_000)
     llm_max_response_bytes: int = Field(default=65536, ge=1024, le=524_288)
@@ -235,7 +240,7 @@ def load_settings() -> Settings:
         retrieval_candidates=int(os.getenv("VERIDICT_RETRIEVAL_CANDIDATES", "20")),
         rerank_pool_size=int(os.getenv("VERIDICT_RERANK_POOL_SIZE", "20")),
         retrieval_top_k=int(os.getenv("VERIDICT_RETRIEVAL_TOP_K", "3")),
-        rerank_min_score=float(os.getenv("VERIDICT_RERANK_MIN_SCORE", "-6.0")),
+        rerank_min_score=float(os.getenv("VERIDICT_RERANK_MIN_SCORE", "-9.0")),
         llm_primary_provider=os.getenv("LLM_PRIMARY_PROVIDER", "groq").strip().lower(),
         llm_primary_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip(),
         llm_fallback_provider=fallback_provider.lower() if fallback_provider else None,
@@ -243,7 +248,7 @@ def load_settings() -> Settings:
         llm_fallback_url=fallback_url,
         llm_fallback_allowed_hosts=fallback_hosts,
         llm_timeout_seconds=float(os.getenv("LLM_TIMEOUT_SECONDS", "20.0")),
-        llm_max_tokens=int(os.getenv("LLM_MAX_TOKENS", "512")),
+        llm_max_tokens=int(os.getenv("LLM_MAX_TOKENS", "2048")),
         llm_max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
         llm_max_prompt_chars=int(os.getenv("LLM_MAX_PROMPT_CHARS", "24000")),
         llm_max_response_bytes=int(os.getenv("LLM_MAX_RESPONSE_BYTES", "65536")),
