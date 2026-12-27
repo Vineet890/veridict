@@ -424,9 +424,13 @@ export class ApiClient {
   }
 
   login(username: string, password: string) {
-    return this.request<{ access_token: string; csrf_token: string; actor: Actor }>(
+    return this.request<{ access_token?: string | null; csrf_token: string; actor: Actor }>(
       "/auth/login",
-      { method: "POST", body: JSON.stringify({ username, password }) }
+      {
+        method: "POST",
+        headers: { "X-Client-Type": "browser" },
+        body: JSON.stringify({ username, password }),
+      }
     );
   }
 
@@ -444,11 +448,52 @@ export class ApiClient {
     headline: string;
     portfolio_name: string;
     positions: Array<{ ticker: string; quantity: number; unit_price: number; currency: string }>;
+    is_fixture?: boolean;
+    idempotency_key?: string;
   }) {
     return this.request<{ investigation_id: string }>("/investigations", {
       method: "POST",
+      headers: payload.idempotency_key
+        ? { "Idempotency-Key": payload.idempotency_key }
+        : undefined,
       body: JSON.stringify(payload),
     });
+  }
+
+  submitInvestigationJob(payload: {
+    headline: string;
+    portfolio_name: string;
+    positions: Array<{ ticker: string; quantity: number; unit_price: number; currency: string }>;
+    is_fixture?: boolean;
+    idempotency_key?: string;
+  }) {
+    if (this.previewDemo) {
+      return this.createInvestigation(payload).then((res) => ({
+        job_id: `demo-job-${res.investigation_id}`,
+        status: "succeeded",
+        result_investigation_id: res.investigation_id,
+      }));
+    }
+    return this.request<{
+      job_id: string;
+      status: string;
+      result_investigation_id?: string | null;
+    }>("/investigations/jobs", {
+      method: "POST",
+      headers: payload.idempotency_key
+        ? { "Idempotency-Key": payload.idempotency_key }
+        : undefined,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  getInvestigationJob(jobId: string) {
+    return this.request<{
+      job_id: string;
+      status: string;
+      result_investigation_id?: string | null;
+      error?: string | null;
+    }>(`/investigations/jobs/${encodeURIComponent(jobId)}`);
   }
 
   getInvestigation(id: string) {

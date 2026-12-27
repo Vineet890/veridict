@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   CheckSquare,
@@ -24,18 +24,56 @@ import {
   normalizeInvestigation,
 } from "./api";
 import { CommandPalette } from "./components/CommandPalette";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import {
+  PortfolioEditor,
+  PortfolioPosition,
+  loadSavedPortfolios,
+} from "./components/PortfolioEditor";
+import { Skeleton } from "./components/Skeleton";
 import { VeridictLockup } from "./components/VeridictLogo";
 import { Alert, AlertDescription } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
-import { Input } from "./components/ui/input";
-import { ApproverQueueView } from "./views/ApproverQueueView";
-import { AuthView } from "./views/AuthView";
-import { InvestigationDetailView } from "./views/InvestigationDetailView";
-import { InvestigationsView } from "./views/InvestigationsView";
-import { LandingView } from "./views/LandingView";
 import { NotificationsBell } from "./views/NotificationsView";
-import { SystemStatusView } from "./views/SystemStatusView";
-import { TraceView } from "./views/TraceView";
+
+const ApproverQueueView = lazy(() =>
+  import("./views/ApproverQueueView").then((m) => ({ default: m.ApproverQueueView }))
+);
+const AuthView = lazy(() =>
+  import("./views/AuthView").then((m) => ({ default: m.AuthView }))
+);
+const InvestigationDetailView = lazy(() =>
+  import("./views/InvestigationDetailView").then((m) => ({ default: m.InvestigationDetailView }))
+);
+const InvestigationsView = lazy(() =>
+  import("./views/InvestigationsView").then((m) => ({ default: m.InvestigationsView }))
+);
+const LandingView = lazy(() =>
+  import("./views/LandingView").then((m) => ({ default: m.LandingView }))
+);
+const SystemStatusView = lazy(() =>
+  import("./views/SystemStatusView").then((m) => ({ default: m.SystemStatusView }))
+);
+const TraceView = lazy(() =>
+  import("./views/TraceView").then((m) => ({ default: m.TraceView }))
+);
+
+function ViewFallback() {
+  return (
+    <div className="mx-auto w-full max-w-[1440px] space-y-4 px-6 py-10 lg:px-9">
+      <Skeleton className="h-7 w-48" />
+      <Skeleton className="h-4 w-80" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
+
+function makeIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `inv-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export const BRAND = "Veridict";
 const DISCLAIMER =
@@ -110,9 +148,18 @@ export default function App() {
   const [costs, setCosts] = useState<CostSummary | null>(null);
   const [panelErrors, setPanelErrors] = useState<Record<string, string>>({});
 
-  const [headline, setHeadline] = useState(
-    "Apple faces new supply chain sanctions"
-  );
+  const [headline, setHeadline] = useState("");
+  const [portfolioName, setPortfolioName] = useState(() => {
+    const saved = loadSavedPortfolios();
+    return saved[0]?.name || "Institutional Book";
+  });
+  const [positions, setPositions] = useState<PortfolioPosition[]>(() => {
+    const saved = loadSavedPortfolios();
+    return saved[0]?.positions ?? [];
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [jobStatus, setJobStatus] = useState<string | null>(null);
+  const submitKeyRef = useRef<string | null>(null);
 
   const refreshAll = useCallback(async () => {
     const results = await Promise.allSettled([
@@ -179,7 +226,8 @@ export default function App() {
     api.setDemoPreview(false);
     try {
       const res = await api.login(username, password);
-      api.setTokens(res.access_token, res.csrf_token);
+      // Browser relies on HttpOnly session cookie + CSRF token (never reads bearer token).
+      api.setTokens(res.access_token ?? null, res.csrf_token);
       setActor(res.actor);
       setView("list");
       await refreshAll();
@@ -192,7 +240,7 @@ export default function App() {
     setError(null);
     api.setDemoPreview(true);
     const res = await api.login("sample", "sample");
-    api.setTokens(res.access_token, res.csrf_token);
+    api.setTokens(res.access_token ?? null, res.csrf_token);
     setActor(res.actor);
     setView("list");
     await refreshAll();
@@ -216,20 +264,63 @@ export default function App() {
 
   async function handleCreateInvestigation(e: FormEvent) {
     e.preventDefault();
+    if (positions.length === 0) {
+      setError("Add at least one portfolio position before running an investigation.");
+      return;
+    }
     setError(null);
+    setSubmitting(true);
+    setJobStatus("Submitting investigation job…");
+    if (!submitKeyRef.current) {
+      submitKeyRef.current = makeIdempotencyKey();
+    }
     try {
-      await api.createInvestigation({
+      const submitted = await api.submitInvestigationJob({
         headline,
-        portfolio_name: "Institutional Book",
-        positions: [
-          { ticker: "AAPL", quantity: 10, unit_price: 200, currency: "USD" },
-          { ticker: "TSLA", quantity: 5, unit_price: 100, currency: "USD" },
-        ],
+        portfolio_name: portfolioName.trim() || "Portfolio",
+        positions,
+        is_fixture: api.isDemoActive(),
+        idempotency_key: submitKeyRef.current,
       });
+
+      let invId = submitted.result_investigation_id ?? null;
+      const initialStatus = submitted.status.toLowerCase();
+      if (!api.isDemoActive() && initialStatus !== "succeeded" && initialStatus !== "failed") {
+        setJobStatus(`Queued job ${submitted.job_id.slice(0, 8)}…`);
+        for (let attempt = 0; attempt < 60; attempt++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          const job = await api.getInvestigationJob(submitted.job_id);
+          const st = job.status.toLowerCase();
+          setJobStatus(`Job ${st}…`);
+          if (st === "succeeded" || st === "completed") {
+            invId = job.result_investigation_id ?? null;
+            break;
+          }
+          if (st === "failed" || st === "cancelled" || st === "canceled" || st === "requires_recovery") {
+            throw new Error(job.error || `Investigation job ${st}`);
+          }
+        }
+      }
+
+      submitKeyRef.current = null;
+      setHeadline("");
+      setJobStatus(null);
       setShowCreate(false);
       await refreshAll();
+      if (invId) {
+        const detail = await api.getInvestigation(invId).catch(() => null);
+        if (detail) {
+          setSelected(normalizeInvestigation(detail));
+          setTraceInvestigationId(invId);
+          setView("detail");
+          writeRouteHash("detail", invId);
+        }
+      }
     } catch (err) {
+      setJobStatus(null);
       setError(humanError(err, "Investigation failed"));
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -308,26 +399,34 @@ export default function App() {
   if (!actor) {
     if (publicView === "landing") {
       return (
-        <LandingView
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onEnterDemo={handleEnterDemo}
-          onSignIn={() => {
-            setError(null);
-            setPublicView("signin");
-          }}
-        />
+        <ErrorBoundary>
+          <Suspense fallback={<ViewFallback />}>
+            <LandingView
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              onEnterDemo={handleEnterDemo}
+              onSignIn={() => {
+                setError(null);
+                setPublicView("signin");
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       );
     }
     return (
-      <AuthView
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onBackToLanding={() => setPublicView("landing")}
-        onEnterDemo={handleEnterDemo}
-        onLogin={handleLogin}
-        error={error}
-      />
+      <ErrorBoundary>
+        <Suspense fallback={<ViewFallback />}>
+          <AuthView
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onBackToLanding={() => setPublicView("landing")}
+            onEnterDemo={handleEnterDemo}
+            onLogin={handleLogin}
+            error={error}
+          />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
@@ -570,93 +669,92 @@ export default function App() {
 
         {showCreate && view === "list" && (
           <div className="mx-auto w-full max-w-[1440px] px-6 pt-6 lg:px-9">
-            <form
+            <PortfolioEditor
+              headline={headline}
+              onHeadlineChange={(v) => {
+                submitKeyRef.current = null;
+                setHeadline(v);
+              }}
+              portfolioName={portfolioName}
+              onPortfolioNameChange={(v) => {
+                submitKeyRef.current = null;
+                setPortfolioName(v);
+              }}
+              positions={positions}
+              onPositionsChange={(next) => {
+                submitKeyRef.current = null;
+                setPositions(next);
+              }}
+              disabled={actor.role === "viewer"}
+              submitting={submitting}
+              jobStatus={jobStatus}
               onSubmit={handleCreateInvestigation}
-              className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end"
-            >
-              <div className="flex-1 space-y-1.5">
-                <label htmlFor="new-headline" className="micro-label block">
-                  Market event headline
-                </label>
-                <Input
-                  id="new-headline"
-                  value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
-                  maxLength={500}
-                  required
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button type="submit" size="sm" disabled={actor.role === "viewer"}>
-                  Run investigation
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowCreate(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
+              onCancel={() => {
+                setShowCreate(false);
+                setJobStatus(null);
+              }}
+            />
           </div>
         )}
 
         <main className="flex-1 motion-view" key={view}>
-          {view === "list" && (
-            <InvestigationsView
-              actor={actor}
-              items={items}
-              audit={audit}
-              status={status}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              onSelect={handleSelect}
-              onCreateNew={() => setShowCreate((s) => !s)}
-            />
-          )}
+          <ErrorBoundary>
+            <Suspense fallback={<ViewFallback />}>
+              {view === "list" && (
+                <InvestigationsView
+                  actor={actor}
+                  items={items}
+                  audit={audit}
+                  status={status}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  onSelect={handleSelect}
+                  onCreateNew={() => setShowCreate((s) => !s)}
+                />
+              )}
 
-          {view === "queue" && (
-            <ApproverQueueView
-              actor={actor}
-              items={items}
-              onInspect={handleSelect}
-              onBulkDecision={handleBulkDecision}
-            />
-          )}
+              {view === "queue" && (
+                <ApproverQueueView
+                  actor={actor}
+                  items={items}
+                  onInspect={handleSelect}
+                  onBulkDecision={handleBulkDecision}
+                />
+              )}
 
-          {view === "detail" && selected && (
-            <InvestigationDetailView
-              actor={actor}
-              investigation={selected}
-              onBack={() => navigate("list")}
-              onApproval={handleApproval}
-              onReplay={handleReplay}
-              onShowTrace={() => {
-                setTraceInvestigationId(selected.investigation_id);
-                navigate("trace");
-              }}
-            />
-          )}
+              {view === "detail" && selected && (
+                <InvestigationDetailView
+                  actor={actor}
+                  investigation={selected}
+                  onBack={() => navigate("list")}
+                  onApproval={handleApproval}
+                  onReplay={handleReplay}
+                  onShowTrace={() => {
+                    setTraceInvestigationId(selected.investigation_id);
+                    navigate("trace");
+                  }}
+                />
+              )}
 
-          {view === "trace" && traceInvestigationId && (
-            <TraceView
-              investigationId={traceInvestigationId}
-              onBack={() => navigate("detail")}
-            />
-          )}
+              {view === "trace" && traceInvestigationId && (
+                <TraceView
+                  investigationId={traceInvestigationId}
+                  onBack={() => navigate("detail")}
+                />
+              )}
 
-          {view === "system" && (
-            <SystemStatusView
-              status={status}
-              audit={audit}
-              costs={costs}
-              onRefresh={refreshAll}
-              theme={theme}
-              onToggleTheme={toggleTheme}
-            />
-          )}
+              {view === "system" && (
+                <SystemStatusView
+                  status={status}
+                  audit={audit}
+                  costs={costs}
+                  onRefresh={refreshAll}
+                  theme={theme}
+                  onToggleTheme={toggleTheme}
+                />
+              )}
+            </Suspense>
+          </ErrorBoundary>
         </main>
 
         <footer className="legal-footer">
