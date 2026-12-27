@@ -36,7 +36,12 @@ def upsert_document(
 
                 if existing is not None:
                     document_id, old_hash = existing
-                    if old_hash == digest:
+                    cur.execute(
+                        "SELECT EXISTS (SELECT 1 FROM chunks WHERE document_id = %s)",
+                        (document_id,),
+                    )
+                    has_chunks = bool(cur.fetchone()[0])
+                    if old_hash == digest and has_chunks:
                         return document_id, False
                     cur.execute(
                         """

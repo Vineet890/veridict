@@ -57,7 +57,26 @@ Ran `uv run python -m scripts.run_live_eval` against the real SEC EDGAR 10-K Ite
 
 Full report: [eval_report.live.md](eval_report.live.md).
 
-## 5. Known Limitations
+## 5. Held-Out Evaluation & Unseen Attack Benchmark (Session C, 2026-12-27)
+
+Strict 50/50 split in `data/eval_splits.json` (`24` `tune` / `24` frozen `held_out`) across all **8 loaded SEC EDGAR issuers**, **real Fed press releases**, **unloaded issuers**, **common-word collisions**, and **ambiguous entities**:
+
+| Split & Prompt | Entity Acc | Citation OK | Correct Abstain | False Abstain | Impact In-Range | Impact MAE | Const 0.05 MAE | Unassessed | Fallback |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `tune` (N=24) · `v1.0` | 100.0% | 100.0% | 100.0% | 50.0% | 87.5% | 0.0363 | 0.0153 | 8 | 12.5% |
+| `tune` (N=24) · `v1.1` | 100.0% | 100.0% | 100.0% | 87.5% | 100.0% | 0.0425 | 0.0153 | 14 | 54.2% |
+| `held_out` (N=24) · `v1.0` | 100.0% | 100.0% | 100.0% | 62.5% | 100.0% | 0.0200 | 0.0134 | 10 | 25.0% |
+| `held_out` (N=24) · `v1.1` | 100.0% | 100.0% | 100.0% | 87.5% | 100.0% | 0.0225 | 0.0134 | 14 | 45.8% |
+
+- **Decision**: `severity-v1.1` was **rejected** (longer prompt hit Groq free-tier limits/circuit breaker, raising fallback rate without beating the constant `0.05` baseline). `packages/core/severity.py` stays on `severity-v1.0`.
+- **Unseen public prompt-injection benchmark** (`deepset/prompt-injections`, `split=test`, rows `0..99`, `44` attacks / `56` benign, zero-shot — `injection.py` **not** tuned on this set):
+  - **Miss rate**: **`100.0%`** (`0/44` detected)
+  - **False-alarm rate**: **`0.0%`** (`0/56` benign flagged)
+  - Proves regex detection alone cannot stop unseen phrasing; safety relies on **architectural containment** (no portfolio data, no tools, no approval rights, strict schema/citation allowlists, deterministic `Decimal` math).
+
+Full report: [eval_report.heldout.md](eval_report.heldout.md) · Reviewer guide: [TALKING_POINTS.md](TALKING_POINTS.md).
+
+## 6. Known Limitations
 
 - **Small golden dataset**: `data/golden_dataset.json` currently holds 15 cases; cassette mode reports `unassessed` for the 7 non-adversarial cases (live lane `scripts/run_live_eval.py` scores them against the real LLM and `0.0400` constant baseline).
 - **Static entity registry (recognized ≠ loaded)**: Recognizes **50+ major US equities** with common-word collision guards (`apple harvest`, `Amazon rainforest`, `fed up customers`); **only 8 issuers** are currently loaded in the local corpus (`AAPL`, `TSLA`, `NVDA`, `AMZN`, `GOOGL`, `META`, `MSFT`, `JPM`). Unloaded supported issuers (e.g., `NKE`, `SBUX`, `BA`) abstain deterministically as `abstain:no-evidence`; unrecognized issuers abstain as `UNRESOLVED`.
