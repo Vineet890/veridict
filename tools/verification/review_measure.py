@@ -122,9 +122,9 @@ def main() -> None:
             chunks = cur.fetchone()[0]
             print(f"READ_MAIN_DB: docs={docs} chunks={chunks}")
             for label, stmt in [
-                ("CREATE_ROLE", "CREATE ROLE argus_tmp_evil NOLOGIN"),
-                ("CREATE_TABLE", "CREATE TABLE argus_tmp_evil (x INT)"),
-                ("ALTER_TABLE", "ALTER TABLE documents ADD COLUMN argus_tmp_x TEXT"),
+                ("CREATE_ROLE", "CREATE ROLE veridict_tmp_evil NOLOGIN"),
+                ("CREATE_TABLE", "CREATE TABLE veridict_tmp_evil (x INT)"),
+                ("ALTER_TABLE", "ALTER TABLE documents ADD COLUMN veridict_tmp_x TEXT"),
                 ("DELETE_AUDIT", "DELETE FROM audit_events WHERE sequence_number = -1"),
                 ("UPDATE_AUDIT", "UPDATE audit_events SET actor_id='x' WHERE sequence_number = -1"),
                 ("TRUNCATE_AUDIT", "TRUNCATE TABLE audit_events"),
@@ -144,7 +144,7 @@ def main() -> None:
     print("\n=== 2. COMBINED APP + DB MEASUREMENTS & REAL RESTART E2E ===")
     a_parsed = urlparse(admin_url)
     r_parsed = urlparse(runtime_url)
-    temp_db = "argus_review_e2e"
+    temp_db = "veridict_review_e2e"
     pg_admin_url = urlunparse(a_parsed._replace(path="/postgres"))
     temp_admin_url = urlunparse(a_parsed._replace(path=f"/{temp_db}"))
     temp_runtime_url = urlunparse(r_parsed._replace(path=f"/{temp_db}"))

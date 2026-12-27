@@ -15,10 +15,10 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 CREATE INDEX IF NOT EXISTS auth_sessions_expires_idx
     ON auth_sessions (expires_at);
 
--- Grant minimal privileges to argus_app if it exists.
+-- Grant minimal privileges to veridict_app if it exists.
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'argus_app') THEN
-        GRANT SELECT, INSERT, UPDATE, DELETE ON auth_sessions TO argus_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'veridict_app') THEN
+        GRANT SELECT, INSERT, UPDATE, DELETE ON auth_sessions TO veridict_app;
     END IF;
 END $$;

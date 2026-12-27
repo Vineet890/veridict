@@ -97,7 +97,7 @@ def main() -> None:
     a_parsed = urlparse(admin_base)
     r_parsed = urlparse(runtime_base)
 
-    temp_db = "argus_restart_e2e"
+    temp_db = "veridict_restart_e2e"
     pg_admin_url = urlunparse(a_parsed._replace(path="/postgres"))
     temp_admin_url = urlunparse(a_parsed._replace(path=f"/{temp_db}"))
     temp_runtime_url = urlunparse(r_parsed._replace(path=f"/{temp_db}"))

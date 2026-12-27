@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_hourly_cap
 CREATE UNIQUE INDEX IF NOT EXISTS uq_notifications_dedupe
     ON notification_events (tenant_id, dedupe_key);
 
-CREATE OR REPLACE FUNCTION argus_forbid_notification_mutation()
+CREATE OR REPLACE FUNCTION veridict_forbid_notification_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     RAISE EXCEPTION 'notification_events is append-only';
@@ -41,7 +41,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_notifications_immutable') THEN
         CREATE TRIGGER trg_notifications_immutable
         BEFORE UPDATE OR DELETE ON notification_events
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_notification_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_notification_mutation();
     END IF;
 END $$;
 
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS notification_watchlist (
 CREATE INDEX IF NOT EXISTS idx_watchlist_actor ON notification_watchlist (actor_id);
 
 -- Least-privilege grants per table.
-GRANT SELECT, INSERT ON notification_events TO argus_app;
-GRANT SELECT, INSERT ON notification_reads TO argus_app;
-GRANT SELECT, INSERT, UPDATE ON notification_prefs TO argus_app;
-GRANT SELECT, INSERT, DELETE ON notification_watchlist TO argus_app;
+GRANT SELECT, INSERT ON notification_events TO veridict_app;
+GRANT SELECT, INSERT ON notification_reads TO veridict_app;
+GRANT SELECT, INSERT, UPDATE ON notification_prefs TO veridict_app;
+GRANT SELECT, INSERT, DELETE ON notification_watchlist TO veridict_app;

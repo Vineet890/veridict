@@ -1,10 +1,10 @@
-# ARGUS Verification Tooling
+# VERIDICT Verification Tooling
 
 Manual and end-to-end verification scripts used during backend hardening and live PostgreSQL validation. None of these scripts are part of the production runtime; they are preserved here for auditability and reproducible local checks.
 
 | Script | Purpose |
 | --- | --- |
-| `e2e_verify.py` | Runs full end-to-end durable PostgreSQL verification against an isolated temporary database, measuring process RSS memory and request latencies without touching the live `argus` ledger. |
+| `e2e_verify.py` | Runs full end-to-end durable PostgreSQL verification against an isolated temporary database, measuring process RSS memory and request latencies without touching the live `veridict` ledger. |
 | `inspect_db.py` | Read-only check reporting the current PostgreSQL user, database, and basic table state. |
 | `login_check.py` | Interactive utility that confirms a user exists in PostgreSQL and verifies their stored password hash is valid Argon2id. |
 | `provision_runtime_role.py` | Provisions the non-superuser `veridict_runtime` login role with a CSPRNG password (never printed) and updates `.env` safely. |
