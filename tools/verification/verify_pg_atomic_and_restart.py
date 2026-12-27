@@ -63,7 +63,7 @@ def main() -> None:
     runtime_url = os.environ["DATABASE_URL"]
     a_parsed = urlparse(admin_url)
     r_parsed = urlparse(runtime_url)
-    temp_db = "argus_targeted_e2e"
+    temp_db = "veridict_targeted_e2e"
     pg_admin_url = urlunparse(a_parsed._replace(path="/postgres"))
     temp_admin_url = urlunparse(a_parsed._replace(path=f"/{temp_db}"))
     temp_runtime_url = urlunparse(r_parsed._replace(path=f"/{temp_db}"))

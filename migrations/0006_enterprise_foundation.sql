@@ -50,8 +50,8 @@ CREATE INDEX IF NOT EXISTS investigation_jobs_status_lease_idx
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'argus_app') THEN
-        GRANT SELECT, INSERT, UPDATE ON policy_change_requests TO argus_app;
-        REVOKE DELETE, TRUNCATE ON policy_change_requests FROM argus_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'veridict_app') THEN
+        GRANT SELECT, INSERT, UPDATE ON policy_change_requests TO veridict_app;
+        REVOKE DELETE, TRUNCATE ON policy_change_requests FROM veridict_app;
     END IF;
 END $$;

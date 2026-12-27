@@ -45,7 +45,7 @@ def main() -> None:
     base_url = os.environ["DATABASE_URL"]
     parsed = urlparse(base_url)
     admin_url = urlunparse(parsed._replace(path="/postgres"))
-    e2e_db = "argus_e2e_verify"
+    e2e_db = "veridict_e2e_verify"
     e2e_url = urlunparse(parsed._replace(path=f"/{e2e_db}"))
 
     # Check if Groq key is set without printing its value!

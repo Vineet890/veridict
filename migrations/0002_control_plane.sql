@@ -231,10 +231,10 @@ CREATE TABLE IF NOT EXISTS audit_checkpoints (
 );
 
 -- Defense-in-depth immutability trigger on append-only tables.
-CREATE OR REPLACE FUNCTION argus_forbid_mutation()
+CREATE OR REPLACE FUNCTION veridict_forbid_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
-    RAISE EXCEPTION 'ARGUS table % is append-only; % is forbidden', TG_TABLE_NAME, TG_OP;
+    RAISE EXCEPTION 'VERIDICT table % is append-only; % is forbidden', TG_TABLE_NAME, TG_OP;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -243,21 +243,21 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_audit_events_immutable') THEN
         CREATE TRIGGER trg_audit_events_immutable
         BEFORE UPDATE OR DELETE ON audit_events
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_mutation();
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_approval_actions_immutable') THEN
         CREATE TRIGGER trg_approval_actions_immutable
         BEFORE UPDATE OR DELETE ON approval_actions
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_mutation();
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_policy_versions_immutable') THEN
         CREATE TRIGGER trg_policy_versions_immutable
         BEFORE UPDATE OR DELETE ON policy_versions
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_mutation();
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_calculation_runs_immutable') THEN
         CREATE TRIGGER trg_calculation_runs_immutable
         BEFORE UPDATE OR DELETE ON calculation_runs
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_mutation();
     END IF;
 END $$;

@@ -9,7 +9,7 @@ from psycopg import sql
 
 load_dotenv(r"C:\Users\Vineet Kumar\veridict\.env")
 base_url = os.environ["DATABASE_URL"]
-temp_db = "argus_clean_mig_test"
+temp_db = "veridict_clean_mig_test"
 
 # Derive admin URL on /postgres without printing any credentials.
 from urllib.parse import urlparse, urlunparse

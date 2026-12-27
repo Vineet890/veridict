@@ -113,9 +113,9 @@ with psycopg.connect(runtime_url) as rconn:
         print(f"RUNTIME_READ_OK: docs={d} chunks={c}")
 
         checks = [
-            ("CREATE_ROLE", "CREATE ROLE argus_evil NOLOGIN"),
-            ("CREATE_TABLE", "CREATE TABLE argus_evil_tbl (id INT)"),
-            ("ALTER_SCHEMA", "ALTER TABLE documents ADD COLUMN argus_evil_col TEXT"),
+            ("CREATE_ROLE", "CREATE ROLE veridict_evil NOLOGIN"),
+            ("CREATE_TABLE", "CREATE TABLE veridict_evil_tbl (id INT)"),
+            ("ALTER_SCHEMA", "ALTER TABLE documents ADD COLUMN veridict_evil_col TEXT"),
             ("DELETE_AUDIT", "DELETE FROM audit_events WHERE sequence_number = -1"),
             ("UPDATE_AUDIT", "UPDATE audit_events SET actor_id = 'x' WHERE sequence_number = -1"),
             ("DELETE_INV", "DELETE FROM investigations WHERE investigation_id = 'none'"),

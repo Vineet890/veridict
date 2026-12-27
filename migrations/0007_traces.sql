@@ -46,11 +46,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_traces_immutable') THEN
         CREATE TRIGGER trg_traces_immutable
         BEFORE UPDATE OR DELETE ON traces
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_mutation();
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_spans_immutable') THEN
         CREATE TRIGGER trg_spans_immutable
         BEFORE UPDATE OR DELETE ON spans
-        FOR EACH ROW EXECUTE FUNCTION argus_forbid_mutation();
+        FOR EACH ROW EXECUTE FUNCTION veridict_forbid_mutation();
     END IF;
 END $$;

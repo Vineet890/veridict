@@ -30,8 +30,8 @@ CREATE INDEX IF NOT EXISTS investigation_jobs_tenant_created_idx
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'argus_app') THEN
-        GRANT SELECT, INSERT, UPDATE ON investigation_jobs TO argus_app;
-        REVOKE DELETE, TRUNCATE ON investigation_jobs FROM argus_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'veridict_app') THEN
+        GRANT SELECT, INSERT, UPDATE ON investigation_jobs TO veridict_app;
+        REVOKE DELETE, TRUNCATE ON investigation_jobs FROM veridict_app;
     END IF;
 END $$;
