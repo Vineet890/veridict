@@ -119,7 +119,7 @@ def main() -> None:
 
         sub_env = {
             **os.environ,
-            "ARGUS_ENV": "development",
+            "VERIDICT_ENV": "development",
             "DATABASE_URL": temp_runtime_url,
             "HF_HUB_OFFLINE": "1",
         }

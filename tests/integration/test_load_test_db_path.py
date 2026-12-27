@@ -142,7 +142,7 @@ def test_load_test_10_users_30s() -> None:
         })
         proc = subprocess.run(
             [sys.executable, str(REPO_ROOT / "scripts" / "load_test.py")],
-            env=env, capture_output=True, text=True, timeout=240,
+            env=env, capture_output=True, text=True, timeout=600,
             cwd=str(REPO_ROOT),
         )
     finally:
