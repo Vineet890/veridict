@@ -1,13 +1,15 @@
 """Verify migrations 0001, 0002, 0003 on a clean temp DB AND verify trigger/role protections."""
 import os
 import sys
-sys.path.insert(0, r"C:\Users\Vineet Kumar\veridict")
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
 from dotenv import load_dotenv
 import psycopg
 from psycopg import sql
 
-load_dotenv(r"C:\Users\Vineet Kumar\veridict\.env")
+load_dotenv(REPO_ROOT / ".env")
 base_url = os.environ["DATABASE_URL"]
 temp_db = "veridict_clean_mig_test"
 
@@ -34,7 +36,7 @@ try:
                     )
                     """
                 )
-                for path in sorted(Path("migrations").glob("*.sql")):
+                for path in sorted((REPO_ROOT / "migrations").glob("*.sql")):
                     print(f"APPLYING {path.name}...")
                     try:
                         cur.execute(path.read_text(encoding="utf-8"))
