@@ -134,8 +134,13 @@ def _make_user_class():
 def _scrape_metrics(host: str) -> dict[str, float]:
     """Parse the Prometheus text endpoint for pool/cache gauges."""
     out: dict[str, float] = {}
+    headers: dict[str, str] = {}
+    metrics_token = _env("VERIDICT_METRICS_TOKEN")
+    if metrics_token:
+        headers["Authorization"] = f"Bearer {metrics_token}"
     try:
-        with urllib.request.urlopen(f"{host}/metrics", timeout=5) as resp:
+        req = urllib.request.Request(f"{host}/metrics", headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as resp:
             for line in resp.read().decode().splitlines():
                 line = line.strip()
                 if not line or line.startswith("#"):

@@ -115,6 +115,8 @@ def test_load_test_10_users_30s() -> None:
         "VERIDICT_RATE_LIMIT_RPM": "100000",
         "VERIDICT_RATE_LIMIT_PER_MIN": "1000",
         "VERIDICT_RATE_LIMIT_WINDOW_SECONDS": "86400",
+        "VERIDICT_METRICS_ENABLED": "true",
+        "VERIDICT_METRICS_TOKEN": "lt-metrics-token",
     })
     # localhost resolves ::1 first on Windows; docker binds IPv4 only,
     # adding a ~2s connect penalty per new pooled connection.
@@ -135,6 +137,7 @@ def test_load_test_10_users_30s() -> None:
             "VERIDICT_LOAD_TEST_USERS": "10",
             "VERIDICT_LOAD_TEST_SPAWN_RATE": "5",
             "VERIDICT_LOAD_TEST_DURATION_SECONDS": "30",
+            "VERIDICT_METRICS_TOKEN": "lt-metrics-token",
             "VERIDICT_LOAD_TEST_TOKENS": ",".join(
                 _login(n) for n in analyst_names),
             "VERIDICT_LOAD_TEST_APPROVER_TOKEN": _login(approver_name),

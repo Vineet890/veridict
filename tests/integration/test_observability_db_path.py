@@ -110,6 +110,8 @@ def test_observability_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     from packages.core import structured_logging as sl
 
     monkeypatch.setenv("VERIDICT_LOG_FORMAT", "json")
+    monkeypatch.setenv("VERIDICT_METRICS_ENABLED", "true")
+    monkeypatch.setenv("VERIDICT_METRICS_TOKEN", "obs-test-metrics-token")
     _otel.setup_tracing("development")  # ensure real provider before attach
 
     # Attach an in-memory exporter to the already-configured provider so
@@ -156,7 +158,11 @@ def _run_observability_flow(capture, span_exporter) -> None:
     )
     assert resp.status_code == 200, resp.text
 
-    metrics = client.get("/metrics")
+    assert client.get("/metrics").status_code == 401
+    metrics = client.get(
+        "/metrics",
+        headers={"Authorization": "Bearer obs-test-metrics-token"},
+    )
     assert metrics.status_code == 200
     body = metrics.text
     assert "http_requests_total" in body

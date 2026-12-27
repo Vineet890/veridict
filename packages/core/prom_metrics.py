@@ -52,8 +52,8 @@ except Exception:  # noqa: BLE001 -- metrics are best-effort
 
 def metrics_enabled() -> bool:
     return _AVAILABLE and os.getenv(
-        "VERIDICT_METRICS_ENABLED", "true"
-    ).strip().lower() not in {"0", "false", "no", "off"}
+        "VERIDICT_METRICS_ENABLED", "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
 
 
 HTTP_REQUESTS_TOTAL = Counter(

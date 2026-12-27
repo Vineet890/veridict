@@ -154,10 +154,29 @@ def create_app(
     _otel_mod.instrument_app(app)
 
     if prom_metrics.metrics_enabled():
+        import hmac
+
+        from fastapi import HTTPException
         from fastapi.responses import Response
 
+        from packages.core.auth import require_role
+        from packages.core.contracts import Role
+        from services.api.routes import get_current_actor
+
         @app.get("/metrics", include_in_schema=False)
-        def metrics_endpoint() -> Response:
+        def metrics_endpoint(request: Request) -> Response:
+            expected_token = os.getenv("VERIDICT_METRICS_TOKEN", "").strip()
+            if expected_token:
+                auth_header = request.headers.get("authorization", "")
+                supplied = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+                if not supplied or not hmac.compare_digest(supplied, expected_token):
+                    raise HTTPException(status_code=401, detail="Invalid metrics token")
+            else:
+                actor = get_current_actor(request)
+                try:
+                    require_role(actor, Role.ADMIN)
+                except PermissionError as exc:
+                    raise HTTPException(status_code=403, detail=str(exc)) from exc
             return Response(
                 content=prom_metrics.generate_latest(),
                 media_type=prom_metrics.CONTENT_TYPE_LATEST,
