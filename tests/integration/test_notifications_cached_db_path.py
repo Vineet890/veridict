@@ -32,9 +32,9 @@ def counting_connections(monkeypatch: pytest.MonkeyPatch):
     real = notif.pooled_connection
 
     @contextlib.contextmanager
-    def counting():
+    def counting(**kw):
         calls["n"] += 1
-        with real() as conn:
+        with real(**kw) as conn:
             yield conn
 
     monkeypatch.setattr(notif, "pooled_connection", counting)

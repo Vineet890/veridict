@@ -9,6 +9,10 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from packages.core.agents import GRAPH_VERSION
+from packages.core.approvals import (
+    canonical_request_fingerprint,
+    validate_approval_transition,
+)
 from packages.core.audit import (
     AuditCheckpoint,
     AuditLog,
@@ -23,6 +27,7 @@ from packages.core.checkpointer import (
     PostgresWorkflowCheckpointer,
 )
 from packages.core.config import DEMO_DISCLAIMER
+from packages.core.errors import ConflictError, IdempotencyMismatchError
 from packages.core.contracts import (
     Actor,
     ApprovalAction,
@@ -140,8 +145,58 @@ class InvestigationService:
 
     @property
     def active_policy(self) -> PolicyVersion:
+        if self.store is not None and hasattr(self.store, "get_active_policy_version"):
+            active_ver = self.store.get_active_policy_version()
+            if active_ver:
+                stored = self.store.get_policy(active_ver)
+                if stored is not None:
+                    return stored
         with self._lock:
             return self._policies.get(self._active_policy_version, DEFAULT_POLICY)
+
+    def propose_policy_change(
+        self,
+        actor: Actor,
+        policy: PolicyVersion,
+        *,
+        reason: str,
+    ) -> dict[str, Any]:
+        """P0-04: Propose a policy version for independent dual-control approval."""
+        require_role(actor, Role.ADMIN)
+        if self.store is None:
+            raise RuntimeError("Dual-control policy proposals require PostgreSQL store")
+        return self.store.propose_policy_change(policy, proposed_by=actor.actor_id, reason=reason)
+
+    def approve_policy_change(
+        self,
+        actor: Actor,
+        request_id: str,
+        *,
+        decision: Literal["approve", "reject"],
+        decision_reason: str,
+    ) -> dict[str, Any]:
+        """P0-04: Independently approve & activate a proposed policy version."""
+        require_role(actor, Role.ADMIN)
+        if self.store is None:
+            raise RuntimeError("Dual-control policy approvals require PostgreSQL store")
+        res = self.store.approve_and_activate_policy(
+            request_id,
+            approver_id=actor.actor_id,
+            decision=decision,
+            decision_reason=decision_reason,
+        )
+        self.audit_log.append(
+            {
+                "request_id": request_id,
+                "policy_version": res["policy_version"],
+                "decision": decision,
+                "approver": actor.actor_id,
+            },
+            actor_type=actor.actor_type,
+            actor_id=actor.actor_id,
+            event_type=f"policy.{decision}",
+        )
+        return res
 
     def _ensure_default_policy_persisted(self) -> None:
         if self.store is not None:
@@ -178,19 +233,33 @@ class InvestigationService:
         )
         return policy
 
-    def submit_event(self, actor: Actor, event: MarketEvent) -> tuple[MarketEvent, bool]:
-        """Idempotent event intake; returns (event, created)."""
+    def submit_event(
+        self,
+        actor: Actor,
+        event: MarketEvent,
+        *,
+        visibility_scope: Literal["public_shared", "tenant_private"] = "tenant_private",
+    ) -> tuple[MarketEvent, bool]:
+        """Idempotent tenant-namespaced event intake (P0-06); returns (event, created)."""
         require_role(actor, Role.ANALYST)
+        if visibility_scope == "public_shared" and actor.actor_type != "service" and actor.role != Role.ADMIN:
+            visibility_scope = "tenant_private"
         if self.store is not None:
-            stored, created = self.store.upsert_event(event)
+            stored, created = self.store.upsert_event(
+                event,
+                tenant_id=actor.tenant_id,
+                visibility_scope=visibility_scope,
+            )
             if not created:
                 return stored, False
         else:
+            ns = "__public__" if visibility_scope == "public_shared" else actor.tenant_id
+            scoped_key = f"{ns}:{event.idempotency_key}"
             with self._lock:
-                existing = self._events_by_key.get(event.idempotency_key)
+                existing = self._events_by_key.get(scoped_key)
                 if existing is not None:
                     return existing, False
-                self._events_by_key[event.idempotency_key] = event
+                self._events_by_key[scoped_key] = event
                 self._events_by_id[event.event_id] = event
             stored = event
 
@@ -229,19 +298,37 @@ class InvestigationService:
         set_log_context(actor.actor_id, actor.tenant_id)
         require_role(actor, Role.ANALYST)
         stored_event, _ = self.submit_event(actor, event)
+        # P0-05: Canonical request fingerprint covers FULL event + portfolio holdings + policy version.
+        resolved_policy_ver = policy_version or self.active_policy.version
+        request_fingerprint = canonical_request_fingerprint(
+            tenant_id=actor.tenant_id,
+            scope="investigation.create",
+            payload={
+                "event_key": stored_event.idempotency_key,
+                "headline": stored_event.headline,
+                "portfolio": portfolio.model_dump(mode="json"),
+                "policy_version": resolved_policy_ver,
+            },
+        )
         # Always namespace idempotency keys by tenant to prevent cross-tenant IDOR collisions.
         if idempotency_key:
             dedupe_key = f"{actor.tenant_id}:user:{idempotency_key}"
         else:
-            dedupe_key = (
-                f"{actor.tenant_id}|{stored_event.idempotency_key}|"
-                f"{portfolio.name}|{policy_version or self._active_policy_version}"
-            )
+            dedupe_key = f"{actor.tenant_id}:auto:{request_fingerprint[:32]}"
 
         if self.store is not None:
             self._ensure_default_policy_persisted()
-            existing_rec = self.store.get_investigation_by_key(dedupe_key)
+            existing_rec = self.store.get_investigation_by_key(
+                dedupe_key, tenant_id=actor.tenant_id
+            )
             if existing_rec is not None:
+                if (
+                    existing_rec.get("request_fingerprint")
+                    and existing_rec["request_fingerprint"] != request_fingerprint
+                ):
+                    raise IdempotencyMismatchError(
+                        "Idempotency key was already used with a different request payload."
+                    )
                 return existing_rec
             policy = (
                 self.store.get_policy(policy_version)
@@ -254,12 +341,21 @@ class InvestigationService:
             with self._lock:
                 existing_id = self._investigations_by_key.get(dedupe_key)
                 if existing_id is not None:
-                    return dict(self._investigations[existing_id])
-                policy = (
-                    self._policies[policy_version]
-                    if policy_version
-                    else self._policies[self._active_policy_version]
-                )
+                    existing_rec = self._investigations[existing_id]
+                    if (
+                        existing_rec.get("request_fingerprint")
+                        and existing_rec["request_fingerprint"] != request_fingerprint
+                    ):
+                        raise IdempotencyMismatchError(
+                            "Idempotency key was already used with a different request payload."
+                        )
+                    return dict(existing_rec)
+                if policy_version:
+                    if policy_version not in self._policies:
+                        raise KeyError(f"Policy version {policy_version!r} not found")
+                    policy = self._policies[policy_version]
+                else:
+                    policy = self._policies[self._active_policy_version]
 
         with tracing.trace_scope() as collector:
             report: RiskReport = run_investigation(
@@ -293,11 +389,41 @@ class InvestigationService:
             "fallback_used": report.fallback_used,
             "fallback_reason": report.fallback_reason,
         }
+        # P0-12: Immutable execution manifest enables exact offline replay with ALL policy inputs.
+        execution_manifest: dict[str, Any] = {
+            "manifest_version": "1.0",
+            "formula_version": "consequence-decimal-v1.0",
+            "graph_version": GRAPH_VERSION,
+            "policy_version": policy.version,
+            "policy_hash": policy.content_hash(),
+            "model_provider": report.model_provider,
+            "model_id": report.model_id,
+            "prompt_version": report.prompt_version,
+            "schema_version": report.schema_version,
+            "request_hash": report.request_hash,
+            "response_hash": report.response_hash,
+            "resolution_status": report.resolution_status,
+            "drop_fraction": report.drop_fraction,
+            "model_abstained": report.drop_fraction is None,
+            "fallback_used": report.fallback_used,
+            "fallback_reason": report.fallback_reason,
+            "policy_flags": list(report.policy_flags),
+            "invalid_citations": "INVALID_CITATIONS" in report.policy_flags,
+            "retrieval_failed": "RETRIEVAL_FAILED" in report.policy_flags,
+            "source_conflict": "SOURCE_CONFLICT" in report.policy_flags,
+            "injection_suspected": "INJECTION_SUSPECTED" in report.policy_flags,
+            "machine_outcome": report.outcome.value,
+            "expected_loss": format(report.expected_loss, "f"),
+            "loss_pct_of_portfolio": format(report.loss_pct_of_portfolio, "f"),
+        }
         record: dict[str, Any] = {
             "investigation_id": inv_id,
             "idempotency_key": dedupe_key,
+            "request_fingerprint": request_fingerprint,
+            "version": 1,
             "event_id": stored_event.event_id,
             "headline": stored_event.headline,
+            "execution_manifest": execution_manifest,
             "owner_id": actor.actor_id,
             "tenant_id": actor.tenant_id,
             "status": status,
@@ -502,7 +628,9 @@ class InvestigationService:
     def get_investigation(self, actor: Actor, investigation_id: str) -> dict[str, Any]:
         require_role(actor, Role.VIEWER)
         if self.store is not None:
-            record = self.store.get_investigation(investigation_id)
+            record = self.store.get_investigation(
+                investigation_id, tenant_id=actor.tenant_id
+            )
         else:
             with self._lock:
                 record = self._investigations.get(investigation_id)
@@ -529,10 +657,10 @@ class InvestigationService:
         require_role(actor, Role.VIEWER)
         bounded = max(1, min(limit, 100))
         if self.store is not None:
-            tenant_scope = None if actor.role == Role.ADMIN else actor.tenant_id
+            # P0-02: Always scope runtime queries to actor.tenant_id so RLS enforces isolation.
             owner_scope = actor.actor_id if actor.role == Role.VIEWER else None
             return self.store.list_investigations(
-                tenant_id=tenant_scope,
+                tenant_id=actor.tenant_id,
                 owner_id=owner_scope,
                 offset=offset,
                 limit=bounded,
@@ -563,7 +691,9 @@ class InvestigationService:
             "created_at": utc_now().isoformat(),
         }
         if self.store is not None:
-            self.store.append_note(record["investigation_id"], note)
+            self.store.append_note(
+                record["investigation_id"], note, tenant_id=actor.tenant_id
+            )
         else:
             with self._lock:
                 self._notes.setdefault(record["investigation_id"], []).append(note)
@@ -584,6 +714,7 @@ class InvestigationService:
         decision: Literal["approve", "reject", "request_more_evidence"],
         reason: str,
         idempotency_key: str,
+        expected_version: int | None = None,
     ) -> ApprovalAction:
         from packages.core.structured_logging import set_log_context
 
@@ -591,7 +722,9 @@ class InvestigationService:
         require_role(actor, Role.APPROVER)
         scoped_key = f"{actor.tenant_id}:{investigation_id}:{idempotency_key}"
         if self.store is not None:
-            existing = self.store.get_approval_by_key(scoped_key)
+            existing = self.store.get_approval_by_key(
+                scoped_key, tenant_id=actor.tenant_id
+            )
             if existing is not None:
                 return existing
         else:
@@ -623,15 +756,7 @@ class InvestigationService:
             )
 
         prior_outcome = WorkflowOutcome(record["outcome"])
-        if decision == "approve":
-            resulting = WorkflowOutcome.APPROVED
-            new_status = "APPROVED"
-        elif decision == "reject":
-            resulting = WorkflowOutcome.REJECTED
-            new_status = "REJECTED"
-        else:
-            resulting = WorkflowOutcome.REVIEW_REQUIRED
-            new_status = "MORE_EVIDENCE_REQUESTED"
+        resulting, new_status = validate_approval_transition(prior_outcome, decision)
 
         action = ApprovalAction(
             investigation_id=investigation_id,
@@ -652,16 +777,31 @@ class InvestigationService:
                 checkpointer=self.checkpointer,
                 graph_version=GRAPH_VERSION,
                 actor_type=actor.actor_type,
+                tenant_id=actor.tenant_id,
+                expected_version=expected_version,
+                enforce_sod=policy.separation_of_duties,
             )
         else:
             with self._lock:
                 stored = self._investigations[investigation_id]
+                locked_version = int(stored.get("version", 1))
+                if expected_version is not None and locked_version != expected_version:
+                    raise ConflictError(
+                        f"Stale investigation version: expected {expected_version}, current {locked_version}"
+                    )
+                locked_outcome = WorkflowOutcome(stored["outcome"])
+                resulting, new_status = validate_approval_transition(locked_outcome, decision)
+                action = action.model_copy(
+                    update={"prior_outcome": locked_outcome, "resulting_outcome": resulting}
+                )
                 prev_outcome_str = stored["outcome"]
                 prev_status = stored["status"]
                 prev_updated = stored["updated_at"]
+                prev_version = locked_version
                 stored["approvals"].append(action.model_dump(mode="json"))
                 stored["outcome"] = resulting.value
                 stored["status"] = new_status
+                stored["version"] = locked_version + 1
                 stored["updated_at"] = utc_now().isoformat()
                 self._approvals_by_key[scoped_key] = action
             try:
@@ -674,6 +814,7 @@ class InvestigationService:
                         "status": new_status,
                         "outcome": resulting.value,
                         "approval_action_id": action.action_id,
+                        "version": locked_version + 1,
                     },
                 )
                 self.audit_log.append(
@@ -688,6 +829,7 @@ class InvestigationService:
                     stored["approvals"].pop()
                     stored["outcome"] = prev_outcome_str
                     stored["status"] = prev_status
+                    stored["version"] = prev_version
                     stored["updated_at"] = prev_updated
                     self._approvals_by_key.pop(scoped_key, None)
                 raise
@@ -711,14 +853,18 @@ class InvestigationService:
         if mode == "exact":
             run = exact_replay(record)
         else:
-            if policy_version and self.store is not None:
-                policy = self.store.get_policy(policy_version) or self.active_policy
+            # BE-11: Never silently fall back to active_policy when an unknown policy version is requested.
+            if policy_version:
+                if self.store is not None:
+                    policy = self.store.get_policy(policy_version)
+                    if policy is None:
+                        raise KeyError(f"Policy version {policy_version!r} not found")
+                else:
+                    if policy_version not in self._policies:
+                        raise KeyError(f"Policy version {policy_version!r} not found")
+                    policy = self._policies[policy_version]
             else:
-                policy = (
-                    self._policies[policy_version]
-                    if policy_version
-                    else self.active_policy
-                )
+                policy = self.active_policy
             run = re_evaluate(record, policy=policy)
 
         if self.store is not None:
@@ -727,6 +873,7 @@ class InvestigationService:
                 audit_log=self.audit_log,
                 actor_type=actor.actor_type,
                 actor_id=actor.actor_id,
+                tenant_id=actor.tenant_id,
             )
             return run
 

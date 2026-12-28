@@ -102,16 +102,38 @@ def create_app(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Correlation-ID"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-CSRF-Token",
+            "X-Correlation-ID",
+            "X-Client-Type",
+            "Idempotency-Key",
+            "Last-Event-ID",
+        ],
     )
     app.add_middleware(PrometheusMetricsMiddleware)
 
     @app.exception_handler(Exception)
     async def safe_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        from packages.core.logging_utils import get_logger, log_event
+
+        corr_id = getattr(request.state, "correlation_id", None)
+        log_event(
+            get_logger("veridict.api"),
+            "api.unhandled_exception",
+            path=request.url.path,
+            method=request.method,
+            error_type=type(exc).__name__,
+            correlation_id=corr_id,
+        )
         return JSONResponse(
             status_code=500,
-            content={"detail": "Internal server error"},
+            content={
+                "detail": "Internal server error",
+                "correlation_id": corr_id,
+            },
         )
 
     @app.get("/health")
@@ -129,14 +151,29 @@ def create_app(
             import psycopg
 
             from packages.db.connection import pooled_connection
+            from packages.db.migrate import verify_schema_compatible
 
             with pooled_connection() as conn:
                 with conn.cursor() as cur:
                     cur.execute("SELECT 1")
                     cur.fetchone()
+            schema_ok, schema_detail = verify_schema_compatible()
+            if not schema_ok:
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "status": "not_ready",
+                        "storage": "postgres",
+                        "schema": schema_detail,
+                    },
+                )
             return JSONResponse(
                 status_code=200,
-                content={"status": "ready", "storage": "postgres"},
+                content={
+                    "status": "ready",
+                    "storage": "postgres",
+                    "schema": schema_detail,
+                },
             )
         except (psycopg.Error, OSError, RuntimeError):
             return JSONResponse(

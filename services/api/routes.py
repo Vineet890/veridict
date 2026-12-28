@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from packages.core.auth import AuthService, SessionRecord, require_role
 from packages.core.config import DEMO_DISCLAIMER, Settings, is_loopback_host
 from packages.core.contracts import Actor, PolicyVersion, Role
+from packages.core.errors import ConflictError
 from packages.core.events import MarketEvent
 from packages.core.portfolio import Portfolio, Position
 from packages.core.service import InvestigationService
@@ -64,6 +65,25 @@ class ApprovalRequest(BaseModel):
     decision: Literal["approve", "reject", "request_more_evidence"]
     reason: str = Field(min_length=3, max_length=1000)
     idempotency_key: str = Field(min_length=1, max_length=128)
+    expected_version: int | None = Field(default=None, ge=1)
+
+
+class PolicyProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: str = Field(min_length=1, max_length=64)
+    review_drop_threshold: Decimal = Field(default=Decimal("0.20"), ge=Decimal("0"), le=Decimal("1"))
+    high_drop_threshold: Decimal = Field(default=Decimal("0.50"), ge=Decimal("0"), le=Decimal("1"))
+    review_loss_pct_threshold: Decimal = Field(default=Decimal("15.0"), ge=Decimal("0"), le=Decimal("100"))
+    high_loss_pct_threshold: Decimal = Field(default=Decimal("30.0"), ge=Decimal("0"), le=Decimal("100"))
+    separation_of_duties: bool = True
+    description: str = Field(default="Custom policy version", max_length=500)
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class PolicyDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "reject"]
+    decision_reason: str = Field(min_length=3, max_length=500)
 
 
 class ReplayRequest(BaseModel):
@@ -267,6 +287,8 @@ def create_investigation(
             is_fixture=payload.is_fixture,
         )
         idem_key = payload.idempotency_key or request.headers.get("idempotency-key")
+        # P0-11: Server assigns price/data provenance classification; client cannot claim verified market data.
+        server_origin = "synthetic_demo" if payload.is_fixture else "manual_unverified"
         record = service.run_and_store_investigation(
             actor,
             event,
@@ -280,7 +302,11 @@ def create_investigation(
             **record["report"],
             "investigation_id": record["investigation_id"],
             "status": record["status"],
+            "version": record.get("version", 1),
+            "server_data_classification": server_origin,
         }
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
     except KeyError as exc:
@@ -387,8 +413,11 @@ def create_approval(
             decision=payload.decision,
             reason=payload.reason,
             idempotency_key=payload.idempotency_key,
+            expected_version=payload.expected_version,
         )
         return action.model_dump(mode="json")
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
     except KeyError as exc:
@@ -531,6 +560,56 @@ def create_policy(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.post("/policies/proposals", status_code=201)
+def propose_policy(
+    payload: PolicyProposalRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    service = _get_service(request)
+    try:
+        policy = PolicyVersion(
+            version=payload.version,
+            author=actor.actor_id,
+            review_drop_threshold=payload.review_drop_threshold,
+            high_drop_threshold=payload.high_drop_threshold,
+            review_loss_pct_threshold=payload.review_loss_pct_threshold,
+            high_loss_pct_threshold=payload.high_loss_pct_threshold,
+            separation_of_duties=payload.separation_of_duties,
+            description=payload.description,
+        )
+        return service.propose_policy_change(actor, policy, reason=payload.reason)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/policies/proposals/{request_id}/decision")
+def decide_policy_proposal(
+    request_id: str,
+    payload: PolicyDecisionRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    service = _get_service(request)
+    try:
+        return service.approve_policy_change(
+            actor,
+            request_id,
+            decision=payload.decision,
+            decision_reason=payload.decision_reason,
+        )
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.post("/investigations/jobs", status_code=202)
 def submit_investigation_job(
     payload: InvestigationRequest,
@@ -576,6 +655,8 @@ def submit_investigation_job(
             "result_investigation_id": job.get("result_investigation_id"),
             "disclaimer": DEMO_DISCLAIMER,
         }
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
     except ValueError as exc:
@@ -742,17 +823,39 @@ async def events_stream(
     since: str | None = Query(default=None),
 ) -> StreamingResponse:
     actor = _notif_actor(request)
+    auth = _get_auth(request)
+    settings = _get_settings(request)
+    bearer = _extract_bearer(request)
+    cookie_token = request.cookies.get(SESSION_COOKIE)
+    session_token = bearer or cookie_token
+    allow_loopback_bypass = bool(
+        not session_token
+        and settings.auth_disabled_loopback_dev
+        and settings.env == "development"
+    )
+    max_stream_seconds = int(getattr(settings, "sse_max_stream_seconds", 900))
     cursor = _parse_cursor(
         request.headers.get("last-event-id") or since
     )
 
     async def gen():
-        nonlocal cursor
+        nonlocal cursor, actor
         idle = 0
+        started = asyncio.get_running_loop().time()
         try:
             while True:
                 if await request.is_disconnected():
                     return
+                if asyncio.get_running_loop().time() - started >= max_stream_seconds:
+                    yield "event: stream_expired\ndata: {\"reason\":\"max_lifetime\"}\n\n"
+                    return
+                # P0-08: Revalidate session revocation, account active status, and role/tenant each tick.
+                if not allow_loopback_bypass:
+                    session = await asyncio.to_thread(auth.resolve_session, session_token)
+                    if session is None:
+                        yield "event: session_expired\ndata: {\"reason\":\"revoked_or_expired\"}\n\n"
+                        return
+                    actor = session.actor
                 try:
                     items = await asyncio.to_thread(
                         notif.list_notifications, actor,

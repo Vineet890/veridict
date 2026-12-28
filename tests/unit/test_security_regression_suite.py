@@ -265,7 +265,33 @@ def test_concurrent_events_approvals_and_approval_rollback():
     assert len({a.action_id for a in approvals}) == 1
     assert len(svc.get_investigation(approver, inv_id)["approvals"]) == 1
 
-    # Fault injection during approval audit rolls back outcome & approval record.
+    # Terminal APPROVED outcome must reject a subsequent reject transition (P0-03).
+    from packages.core.errors import InvalidTransitionError
+
+    with pytest.raises(InvalidTransitionError):
+        svc.record_approval(
+            approver,
+            inv_id,
+            decision="reject",
+            reason="Cannot mutate terminal approval",
+            idempotency_key="terminal-key",
+        )
+
+    # Fault injection during approval audit on a fresh REVIEW_REQUIRED record rolls back outcome & approval record.
+    event2 = MarketEvent(
+        headline="Apple faces simultaneous alert two",
+        timestamp=datetime(2026, 1, 2, tzinfo=timezone.utc),
+        asset_class="Equities",
+        sentiment_score=-0.5,
+    )
+    rec2 = svc.run_and_store_investigation(
+        analyst,
+        event2,
+        Portfolio(name="P", positions=[Position(ticker="AAPL", quantity=10, unit_price=200)]),
+        judgment=SeverityJudgment(drop_fraction=0.25, reason="r", source="test:f"),
+        evidence=[{"id": 1, "source_id": "s1", "title": "T", "section": "A", "content": "c"}],
+    )
+    inv2_id = rec2["investigation_id"]
     real_audit = svc.audit_log
 
     class BoomAudit:
@@ -277,7 +303,7 @@ def test_concurrent_events_approvals_and_approval_rollback():
         with pytest.raises(RuntimeError, match="boom approval audit"):
             svc.record_approval(
                 approver,
-                inv_id,
+                inv2_id,
                 decision="reject",
                 reason="Should roll back",
                 idempotency_key="rollback-key",
@@ -288,6 +314,9 @@ def test_concurrent_events_approvals_and_approval_rollback():
     after = svc.get_investigation(approver, inv_id)
     assert after["outcome"] == "APPROVED"
     assert len(after["approvals"]) == 1
+    after2 = svc.get_investigation(approver, inv2_id)
+    assert after2["outcome"] == "REVIEW_REQUIRED"
+    assert len(after2["approvals"]) == 0
 
 
 def test_async_job_lifecycle_cancellation_and_retention(monkeypatch):

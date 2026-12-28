@@ -205,7 +205,7 @@ def emit_notification(
     from packages.core.tracing import _sanitize_value
 
     clean = _sanitize_value(data or {})
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=tenant_id) as conn:
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -240,7 +240,7 @@ def list_notifications(actor: Actor, *, since: tuple[str, str] | None = None,
     params = _visible_params(actor)
     cursor = since if since else _CURSOR_EPOCH
     params += [cursor[0], cursor[1]]
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 _Q_LIST,
@@ -261,7 +261,7 @@ def unread_count(actor: Actor) -> int:
         except (TypeError, ValueError):
             pass
     params = _visible_params(actor)
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 _Q_UNREAD,
@@ -275,7 +275,7 @@ def unread_count(actor: Actor) -> int:
 
 def mark_read(actor: Actor, event_id: str) -> None:
     params = _visible_params(actor)
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -287,7 +287,7 @@ def mark_read(actor: Actor, event_id: str) -> None:
 
 def mark_all_read(actor: Actor) -> int:
     params = _visible_params(actor)
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -300,7 +300,7 @@ def mark_all_read(actor: Actor) -> int:
 
 
 def dismiss(actor: Actor) -> None:
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -317,7 +317,7 @@ def add_watchlist(actor: Actor, ticker: str) -> dict[str, Any]:
     if actor.role == Role.VIEWER:
         raise PermissionError("viewer role is read-only on watchlist")
     t = ticker.strip().upper()
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -331,7 +331,7 @@ def add_watchlist(actor: Actor, ticker: str) -> dict[str, Any]:
 
 
 def remove_watchlist(actor: Actor, watch_id: str) -> bool:
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT actor_id FROM notification_watchlist WHERE id=%s AND tenant_id=%s",
@@ -341,7 +341,7 @@ def remove_watchlist(actor: Actor, watch_id: str) -> bool:
         return False
     if actor.role != Role.ADMIN and row[0] != actor.actor_id:
         return False
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM notification_watchlist WHERE id=%s", (watch_id,))
@@ -349,7 +349,7 @@ def remove_watchlist(actor: Actor, watch_id: str) -> bool:
 
 
 def list_watchlist(actor: Actor) -> list[dict[str, Any]]:
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=actor.tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """SELECT id, issuer_ticker, actor_id, added_at FROM notification_watchlist
@@ -362,7 +362,7 @@ def list_watchlist(actor: Actor) -> list[dict[str, Any]]:
 
 
 def watched_issuers(tenant_id: str) -> set[str]:
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT issuer_ticker FROM notification_watchlist WHERE tenant_id=%s",
                         (tenant_id,))
@@ -370,7 +370,7 @@ def watched_issuers(tenant_id: str) -> set[str]:
 
 
 def hourly_count(tenant_id: str) -> int:
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT COUNT(*) FROM notification_events WHERE tenant_id=%s "
@@ -379,7 +379,7 @@ def hourly_count(tenant_id: str) -> int:
 
 
 def last_market_event(tenant_id: str, issuer: str) -> Any:
-    with pooled_connection() as conn:
+    with pooled_connection(tenant_id=tenant_id) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """SELECT created_at FROM notification_events

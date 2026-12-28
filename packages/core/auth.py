@@ -106,6 +106,7 @@ class UserRecord:
     role: Role
     tenant_id: str = "default"
     is_active: bool = True
+    auth_version: int = 1
 
     def to_actor(self) -> Actor:
         return Actor(
@@ -126,6 +127,7 @@ class SessionRecord:
     revoked: bool = False
     last_seen_at: float | None = None
     max_expires_at: float | None = None
+    auth_version: int = 1
 
 
 _DUMMY_HASH: str | None = None
@@ -221,6 +223,7 @@ class AuthService:
             expires_at=now + self._ttl,
             last_seen_at=now,
             max_expires_at=now + self._absolute_ttl,
+            auth_version=user.auth_version,
         )
         if self._session_store is not None:
             self._session_store.save_session(session)
@@ -256,6 +259,17 @@ class AuthService:
             if now >= session.expires_at or now >= abs_exp or now >= idle_exp:
                 self._session_store.revoke_session(token_hash)
                 return None
+            # P0-09: Revalidate against live user record if store exposes get_user_by_id.
+            if self._user_store is not None and hasattr(self._user_store, "get_user_by_id"):
+                live_user = self._user_store.get_user_by_id(session.actor.actor_id)
+                if (
+                    live_user is None
+                    or not live_user.is_active
+                    or live_user.auth_version != session.auth_version
+                ):
+                    self._session_store.revoke_session(token_hash)
+                    return None
+                session.actor = live_user.to_actor()
             if hasattr(self._session_store, "touch_session"):
                 self._session_store.touch_session(token_hash)
             session.last_seen_at = now
@@ -270,6 +284,13 @@ class AuthService:
             if now >= session.expires_at or now >= abs_exp or now >= idle_exp:
                 session.revoked = True
                 return None
+            # In-memory live account check (matches Postgres behavior).
+            live_user = self._users_by_name.get(session.actor.username or "")
+            if live_user is not None:
+                if not live_user.is_active or live_user.auth_version != session.auth_version:
+                    session.revoked = True
+                    return None
+                session.actor = live_user.to_actor()
             session.last_seen_at = now
             return session
 

@@ -131,10 +131,15 @@ def close_pool() -> None:
 
 
 @contextmanager
-def pooled_connection() -> Iterator[psycopg.Connection]:
+def pooled_connection(*, tenant_id: str | None = None) -> Iterator[psycopg.Connection]:
+    """Borrow a pooled connection. When tenant_id is provided, set transaction-local RLS context."""
     pool = get_pool()
     conn = pool.acquire()
     try:
+        if tenant_id is not None:
+            from packages.core.tenancy import set_tenant_context
+
+            set_tenant_context(conn, tenant_id)
         yield conn
     finally:
         pool.release(conn)
