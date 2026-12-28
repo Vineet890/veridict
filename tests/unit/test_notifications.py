@@ -74,7 +74,7 @@ class _Conn:
 
 def _patch_conn(monkeypatch, rows):
     conn = _Conn(rows)
-    monkeypatch.setattr(notif, "pooled_connection", lambda: conn)
+    monkeypatch.setattr(notif, "pooled_connection", lambda **_kw: conn)
     return conn
 
 

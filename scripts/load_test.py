@@ -117,7 +117,7 @@ def _make_user_class():
             if not ids or not token:
                 return
             iid = ids[int(time.time() * 1000) % len(ids)]
-            self.client.post(
+            with self.client.post(
                 f"/investigations/{iid}/approvals",
                 headers={"Authorization": f"Bearer {token}"},
                 json={
@@ -126,7 +126,13 @@ def _make_user_class():
                     "idempotency_key": f"lt-{iid}-{int(time.time()*1000)}",
                 },
                 name="approvals.create",
-            )
+                catch_response=True,
+            ) as resp:
+                # P0-03: 409 Conflict is expected once a seeded investigation reaches terminal APPROVED.
+                if resp.status_code in (200, 409):
+                    resp.success()
+                else:
+                    resp.failure(f"unexpected status {resp.status_code}")
 
     return _Analyst
 

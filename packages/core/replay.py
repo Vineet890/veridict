@@ -43,7 +43,28 @@ def exact_replay(
     resolution_status = ResolutionStatus(record.get("resolution_status", "RESOLVED"))
     evidence_count = len(record.get("evidence") or [])
 
-    if drop_raw is not None and not model_abstained:
+    # P0-12: Pull full captured policy flags from execution_manifest (or policy_flags list for legacy records).
+    manifest = record.get("execution_manifest") or {}
+    flags = set(manifest.get("policy_flags") or record.get("policy_flags") or [])
+    invalid_citations = (
+        ["manifest_invalid_citation"]
+        if (manifest.get("invalid_citations") or "INVALID_CITATIONS" in flags)
+        else None
+    )
+    retrieval_failed = bool(manifest.get("retrieval_failed") or "RETRIEVAL_FAILED" in flags)
+    source_conflict = bool(manifest.get("source_conflict") or "SOURCE_CONFLICT" in flags)
+    injection_suspected = bool(
+        manifest.get("injection_suspected") or "INJECTION_SUSPECTED" in flags
+    )
+
+    abstain_gated = bool(
+        model_abstained
+        or invalid_citations
+        or retrieval_failed
+        or injection_suspected
+        or resolution_status == ResolutionStatus.UNRESOLVED
+    )
+    if drop_raw is not None and not abstain_gated:
         stress = stress_test(portfolio, tickers, drop_fraction=drop_raw)
         replay_loss = stress.expected_loss
         loss_pct = stress.loss_pct_of_portfolio
@@ -57,8 +78,13 @@ def exact_replay(
         drop_fraction=drop_raw,
         loss_pct_of_portfolio=loss_pct,
         evidence_count=evidence_count,
+        invalid_citations=invalid_citations,
         model_abstained=model_abstained,
         fallback_used=fallback_used,
+        fallback_reason=manifest.get("fallback_reason") or record.get("fallback_reason"),
+        retrieval_failed=retrieval_failed,
+        source_conflict=source_conflict,
+        injection_suspected=injection_suspected,
     )
 
     # Note: human approval transitions are separate append-only records; compare

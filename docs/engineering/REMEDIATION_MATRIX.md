@@ -1,0 +1,119 @@
+# VERIDICT — Remediation Matrix (`finalspec.md`)
+
+> Baseline checkout: branch `main` at `9208d34` (branched locally to `feat/final-production-readiness` on `2026-12-28`).
+> Authoritative specification: [finalspec.md](../../finalspec.md).
+> Status legend: `VERIFIED` (code + real test/runtime evidence), `IN_PROGRESS`, `OPEN`, `BLOCKED` (requires external credentials/infrastructure/authorization), `NOT_APPLICABLE` (with justification).
+> Rule: Mocked tests never count as live integration evidence. Do not mark blocked external controls as `VERIFIED`.
+
+## Phase 1 Baseline Evidence
+
+- Existing migrations: `0001_init.sql` – `0010_app_role_trace_grants.sql` (`10` files).
+- Pre-change baseline test counts (`9208d34`): `215` offline passed (`32` deselected), `31` DB/Redis/corpus integration passed (`216` deselected), `ruff` clean, `bandit -ll` zero issues, cassette eval gate passed.
+- Unrelated user files preserved untouched: `1.md`, `2.md`, `fixes.md`, `rules.md`, `finalspec.md`.
+- Baseline committed AI evaluations: [eval_report.heldout.md](../eval_report.heldout.md), [eval_report.live.md](../eval_report.live.md), [eval_report.md](../eval_report.md).
+
+---
+
+## P0 Release Blockers (Correctness & Trust Boundaries)
+
+| ID | Area | Confirmed Root Cause (from checkout) | Key Files | Status | Verification / Notes |
+|---|---|---|---|---|---|
+| `P0-01` | Durable jobs & crash recovery | `control_plane.py` drops `worker_id`, `lease_expires_at`, `heartbeat_at`, `fencing_token`, `next_retry_at`, `status_history_json` in SQL; `reclaim_stale_jobs()` only scanned in-memory `self._jobs`; ephemeral lambda runners. | `migrations/0011_production_hardening.sql`, `packages/db/control_plane.py`, `packages/core/jobs.py`, `services/worker/main.py` | `VERIFIED` | Full column round-trip, `veridict_claim_next_job` (`FOR UPDATE SKIP LOCKED`), `veridict_reclaim_stale_jobs`, fenced heartbeat/completion/fail CAS, dead-letter `REQUIRES_RECOVERY`, standalone worker (`SIGTERM`/`SIGINT`). Proven in `tests/integration/test_production_hardening_p0.py::test_p0_01_durable_job_roundtrip_claim_reclaim_and_fencing`. |
+| `P0-02` | DB-enforced tenant isolation (RLS) | `set_tenant_context()` unused; no RLS policies; `Role.ADMIN` bypassed tenant scope globally. | `migrations/0011_production_hardening.sql`, `packages/db/connection.py`, `packages/db/control_plane.py`, `packages/db/notifications.py`, `packages/core/service.py` | `VERIFIED` | Real Postgres RLS (`veridict_current_tenant()`, **no spoofable bypass GUC**, fail-closed when unset) enforced against non-owner/non-BYPASSRLS `veridict_runtime`. Proven in `test_p0_02_rls_isolates_tenants_and_resets_pooled_connections` + all 37 integration tests. |
+| `P0-03` | Transactional approval state machine | `record_approval()` read pre-lock `prior_outcome`, had no transition matrix, allowed approving `ABSTAIN`/terminal states, locked `investigations` after insert. | `packages/core/approvals.py`, `packages/core/errors.py`, `packages/db/control_plane.py`, `packages/core/service.py`, `services/api/routes.py` | `VERIFIED` | Locks `investigations FOR UPDATE` FIRST, checks `expected_version` (`409`), enforces `ALLOWED_TRANSITIONS` & maker/checker SoD, increments `version`, writes `outbox_events` (`BE-13`) atomically. Proven by `test_p0_03_approval_transition_matrix`, `test_p0_03_concurrent_conflicting_approvals_and_outbox`, and `test_concurrent_events_approvals_and_approval_rollback`. |
+| `P0-04` | Durable policy activation & dual control | `_active_policy_version` was process-local memory; no dual-control workflow. | `migrations/0011_production_hardening.sql`, `packages/db/control_plane.py`, `packages/core/service.py`, `services/api/routes.py` | `VERIFIED` | `policy_registry_state` singleton + SQL `CHECK (approved_by IS NULL OR approved_by <> proposed_by)` + `POST /policies/proposals` & `/decision`. Proven by `test_p0_04_dual_control_policy_activation_persists_across_instances`. |
+| `P0-05` | Request-bound idempotency | Auto key only hashed `portfolio.name`; reused key did not reject different payload (`409`). | `packages/core/approvals.py`, `packages/core/service.py`, `packages/core/jobs.py`, `packages/db/control_plane.py`, `migrations/0011_production_hardening.sql` | `VERIFIED` | Full canonical SHA-256 fingerprint over `(tenant_id, scope, payload)` raises `IdempotencyMismatchError` (HTTP `409`). Proven by `test_p0_05_canonical_fingerprint_and_idempotency_mismatch` and `test_p0_01_*`. |
+| `P0-06` | Private event deduplication | `market_events.idempotency_key` was globally unique across tenants. | `migrations/0011_production_hardening.sql`, `packages/db/control_plane.py`, `packages/core/service.py` | `VERIFIED` | Scoped by `(dedupe_namespace, idempotency_key)` with `visibility_scope` (`public_shared` vs `tenant_private`). Proven in `test_p0_02_rls_isolates_tenants_and_resets_pooled_connections`. |
+| `P0-07` | External KMS & anchored WORM audit | `kms.py` and `worm_storage.py` contain placeholder adapters; active HMAC checkpoint path is separate from Ed25519 helper. | `packages/core/kms.py`, `packages/core/worm_storage.py`, `packages/core/audit.py`, `packages/core/checkpoint_export.py` | `BLOCKED` | Local key rotation + chain verification verifiable locally; real external cloud KMS/S3 Object Lock credentials not present in environment. See `RESIDUAL_RISKS.md`. |
+| `P0-08` | SSE session revocation | `events_stream()` authenticated once before `while True` and never rechecked revocation or stream lifetime. | `services/api/routes.py` | `VERIFIED` | Revalidates session/account/role/tenant on every tick (`event: session_expired`) and enforces `max_stream_seconds` (`event: stream_expired`). |
+| `P0-09` | Current account authorization | `get_session()` trusted frozen `role`/`tenant_id` from `auth_sessions`. | `migrations/0011_production_hardening.sql`, `packages/core/auth.py`, `packages/db/control_plane.py` | `VERIFIED` | Joins live `users` row (`is_active`, `role`, `tenant_id`, `auth_version`) + `bump_auth_version()` / `set_user_active()`. Proven by `test_p0_09_auth_version_and_disable_immediately_revoke_session`. |
+| `P0-10` | Enterprise identity / OIDC / MFA | `enterprise_iam.py` disconnected from FastAPI routes; no live OIDC IdP or TOTP route wired. | `packages/core/enterprise_iam.py`, `services/api/routes.py` | `BLOCKED` | Requires authorized external IdP. See `RESIDUAL_RISKS.md`. |
+| `P0-11` | Verified financial snapshot path | Client `is_fixture=false` could imply verified market data. | `services/api/routes.py` | `VERIFIED` | Server assigns `server_data_classification` (`synthetic_demo` vs `manual_unverified`); client cannot claim verified market data. |
+| `P0-12` | Exact deterministic replay | `replay.py` omitted policy flags (`invalid_citations`, `retrieval_failed`, `source_conflict`, `injection_suspected`) and ran math on abstain-gated cases. | `packages/core/replay.py`, `packages/core/service.py` | `VERIFIED` | Captures immutable `execution_manifest` and skips shock math when abstain-gated. Proven by `test_p0_12_exact_replay_honors_manifest_flags`. |
+| `P0-13` | Migration integrity | `packages/db/migrate.py` lacked SHA-256 checksums, advisory lock, and readiness compatibility check. | `packages/db/migrate.py`, `migrations/0012_schema_migrations_select.sql`, `services/api/main.py` | `VERIFIED` | `pg_advisory_xact_lock`, immutable LF-normalized SHA-256 checksums, and `verify_schema_compatible()` wired into `/ready`. Proven as `veridict_runtime` by `test_p0_13_schema_compatible_under_runtime_role` (`ok (12 migrations)`). |
+
+---
+
+## AI / RAG Remediation (P1; safety boundaries are release blockers)
+
+| ID | Summary | Status | Notes |
+|---|---|---|---|
+| `AI-01` | Retrieval tuning (chunking, RRF, candidate depth, reranker) | `OPEN` | Preserving baseline `Recall@3=22.9%`, `MRR=0.7014`. |
+| `AI-02` | Configurable Scout retrieval depth (remove hardcoded 2-chunk limit) | `OPEN` | Check `packages/core/agents.py`. |
+| `AI-03` | Point-in-time `as_of` filtering (publication + availability) in search | `OPEN` | Verify `packages/db/search.py` SQL filters. |
+| `AI-04` | Claim-to-evidence grounding check beyond citation IDs | `OPEN` | Required beyond allowlist. |
+| `AI-05` | Layered injection defenses & adversarial suite | `IN_PROGRESS` | Direct override fix landed in `9208d34`; unseen `0/44` regex miss rate published; architectural containment tested in `test_containment.py`. |
+| `AI-06` | Separate abstention reasons (`no_evidence`, `rate_limit`, `model_abstain`, etc.) | `IN_PROGRESS` | Eval scripts now log reasons; propagate into core API records/UI. |
+| `AI-07` | Expand independently labeled dataset (150+ target) | `OPEN` | Current `eval_splits.json` has `48` cases (`24` tune / `24` held-out) with real SEC chunk IDs. |
+| `AI-08` | Calibrate directional scenario shock vs baselines | `OPEN` | Honest MAE vs const `0.05` published. |
+| `AI-09` | Detect conflicting evidence & pass conflict flag to policy | `OPEN` | `policy.py` supports `source_conflict`, needs detector wiring. |
+| `AI-10` | Pin model/tokenizer/embedding/reranker revisions | `OPEN` | Add config pins + manifest recording. |
+| `AI-11` | Propagate single absolute execution deadline across LLM retries/sleeps | `OPEN` | Inspect `packages/core/llm.py`. |
+| `AI-12` | Separate cassette mode from prod; no silent cassette fallback | `VERIFIED` | `Settings` validator forbids cassette in prod; verify explicit provenance. |
+| `AI-13` | Distributed provider rate budgets & circuit breaker | `OPEN` | Currently process-local in `llm.py`. |
+| `AI-14` | Calibrate reranker threshold on tune split | `OPEN` | Currently `-9.0` from live probe. |
+| `AI-15` | Version issuer registry & alias resolution | `OPEN` | 50+ issuers, collision guards + `Fed up customers boycott Tesla` tested. |
+| `AI-16` | Version SEC docs, accession IDs, extraction & hashes | `OPEN` | Verify idempotent re-ingest + historical lookup. |
+
+## Financial Correctness & Governance (P1)
+
+| ID | Summary | Status | Notes |
+|---|---|---|---|
+| `FIN-01` | Nullable unassessed monetary results (`UNASSESSED`, never `$0`) | `OPEN` | Verify backend serialization + UI. |
+| `FIN-02` | Bound numeric magnitude, scale, counts; reject NaN/inf | `OPEN` | Audit `portfolio.py` validators. |
+| `FIN-03` | Decimal strings across browser/API/DB (no JS float math) | `OPEN` | Audit `frontend/src/`. |
+| `FIN-04` | Currency/FX snapshot direction & missing/zero rate guards | `OPEN` | Audit `portfolio.py` & `replay.py`. |
+| `FIN-05` | Quote & availability `as_of` cutoff enforcement | `OPEN` | Audit `portfolio.py`. |
+| `FIN-06` | Label hypothetical shock as scenario loss, not forecast | `VERIFIED` | Labeled in `README.md`, `SYSTEM_CARD.md`, and UI. |
+| `FIN-07` | Separate historical 10-K disclosures from current events | `OPEN` | Strengthen UI provenance labeling. |
+| `FIN-08` | Time-split backtesting without look-ahead | `OPEN` | Documented as unbuilt / future work if not in repo. |
+| `FIN-09` | Minimize sensitive audit payloads & redaction | `OPEN` | Review audit payload fields. |
+| `FIN-10` | Scheduled retention/archive/session cleanup | `OPEN` | `prune_expired_sessions()` exists; needs scheduling & docs. |
+
+## Backend & API (P1)
+
+| ID | Summary | Status | Notes |
+|---|---|---|---|
+| `BE-01` | Incremental split of `service.py` / `control_plane.py` | `OPEN` | Preserve interfaces. |
+| `BE-02` | Maintained PostgreSQL pool (`psycopg_pool.ConnectionPool`) | `OPEN` | Check `packages/db/connection.py`. |
+| `BE-03` | Avoid blocking async middleware on sync DB calls | `OPEN` | Audit `services/api/middleware.py`. |
+| `BE-04` | FastAPI lifespan for pools, worker, streams, telemetry | `OPEN` | Check `services/api/main.py`. |
+| `BE-05` | Typed schemas, OpenAPI contract tests | `OPEN` | Verify `/openapi.json`. |
+| `BE-06` | CORS methods (`DELETE`) & headers (`X-Client-Type`, `Idempotency-Key`) | `VERIFIED` | Fixed in `services/api/main.py`; proven by `test_be_06_cors_preflight_allows_delete_and_custom_headers`. |
+| `BE-07` | Structured exception logging & correlation IDs | `VERIFIED` | `safe_exception_handler` now logs `error_type`, `path`, `method`, `correlation_id` without leaking internals. |
+| `BE-08` | Async durable job endpoints for production investigations | `VERIFIED` | Backed by `migrations/0011_production_hardening.sql` + `services/worker/main.py`. |
+| `BE-09` | Centralized header/body validation & key bounds | `OPEN` | Check routes/security middleware. |
+| `BE-10` | Opaque cursor pagination (timestamp + UUID) | `OPEN` | Currently `offset`/`limit`. |
+| `BE-11` | Reject unknown policy versions on re-evaluation | `VERIFIED` | `replay_investigation()` raises `KeyError`; proven by `test_be_11_unknown_policy_version_rejected_on_reevaluate`. |
+| `BE-12` | Clean app factory / DI without fragile globals | `OPEN` | `create_app()` exists; audit global hooks. |
+| `BE-13` | Transactional outbox for notifications/events | `VERIFIED` | `outbox_events` written atomically in `save_approval_bundle()`; publisher loop left as follow-up. |
+| `BE-14` | Bound histories, searches, timeouts, EXPLAIN plans | `OPEN` | Add DB statement timeout & bounds. |
+
+## Security Hardening (P1) & MCP
+
+| ID | Summary | Status | Notes |
+|---|---|---|---|
+| `SEC-01` | Redis-backed atomic distributed rate limiting | `OPEN` | Check `services/api/middleware.py`. |
+| `SEC-02` | Durable UTC-window tenant quotas | `OPEN` | Currently in-memory `TenantQuotaManager`. |
+| `SEC-03` | Prod config/secret validation & entropy | `IN_PROGRESS` | `validate_required_secrets` exists; strengthen checks. |
+| `SEC-04` | MFA/step-up for high-risk approvals & policy activation | `BLOCKED` | Needs IdP/TOTP integration (`P0-10`). |
+| `SEC-05` | Distinct least-privilege DB roles & runtime DDL block | `VERIFIED` | `veridict_runtime` + `veridict_app` verified in `PROD_PROOF.md`; re-verify with new RLS migration. |
+| `SEC-06` | TLS reverse proxy & HTTPS cookie flow | `BLOCKED` | Needs domain/TLS termination (`OPS-14`). |
+| `SEC-07` | Redis ACL/auth & private network | `OPEN` | Review `docker-compose.prod.yml`. |
+| `SEC-08` | Validate correlation IDs & low-cardinality metrics | `OPEN` | Review middleware. |
+| `SEC-09` | Tenant-scoped audit views vs privileged global verify | `OPEN` | Check `/audit/verify` route. |
+| `SEC-10` | HTTP CSP headers & anti-clickjacking | `VERIFIED` | Verified in `PROD_PROOF.md` & UI build (`0` console errors); review `SecurityHeadersMiddleware`. |
+| `SEC-11` | Per-CVE dependency register with expiry/revalidation | `IN_PROGRESS` | Per-CVE register exists in `docs/SECURITY.md`; add owner/expiry fields. |
+| `SEC-12` | Authorized staging OWASP verification | `BLOCKED` | External staging environment required. |
+| `SEC-13` | SSRF protection verification (`net_security.py`) | `OPEN` | Audit & unit-test redirects/DNS/private IP blocks. |
+| `SEC-14` | Full authz/SQL/XSS/CSRF/CSV review | `OPEN` | Ongoing across phases. |
+| `MCP-01`..`MCP-06` | MCP trusted identity, protocol negotiation, bounds, deadlines, side effects, E2E | `OPEN` | Inspect `services/mcp/server.py`. |
+
+## Frontend (FE-01..15), Operations (OPS-01..16), Observability (OBS-01..10), Repository (REPO-01..09)
+
+| Group | IDs | Current Status | Notes |
+|---|---|---|---|
+| Frontend | `FE-01`..`FE-15` | `OPEN` | Priority fixes: `FE-01` (remove sensitive `localStorage` portfolio persistence on logout/live mode), `FE-03` (stable approval idempotency key), `FE-05` (no float math), `FE-08` (demo isolation), `FE-10` (lint/typecheck/build tests). |
+| Operations | `OPS-01`..`OPS-16` | `IN_PROGRESS` | `OPS-02` (worker service), `OPS-07`/`OPS-08` (`.dockerignore` + CPU-only `Dockerfile` landed; CI size check pending), `OPS-01` (health/readiness checks). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
+| Observability | `OBS-01`..`OBS-10` | `OPEN` | Structured logging, OTel, Prometheus metrics exist; expand job/worker/pool/AI metrics + documented SLOs & failure injection. |
+| Repository | `REPO-01`..`REPO-09` | `IN_PROGRESS` | `README.md`, `SYSTEM_CARD.md`, `THREAT_MODEL.md`, `SECURITY.md`, `PROD_PROOF.md`, `TALKING_POINTS.md` exist. Add `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`, `docs/adr/`, `docs/RUNBOOK.md`, `docs/API.md`, `docs/CONFIGURATION.md`, `docs/DATA_MODEL.md`, `docs/DEMO.md`, `docs/RELEASE_GATES.md`, `docs/BENCHMARKS.md`, `docs/INTERVIEW_GUIDE.md`, `docs/engineering/RESIDUAL_RISKS.md`. |

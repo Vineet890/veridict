@@ -77,28 +77,30 @@ def _seed_fixtures() -> tuple[list[str], list[str], str]:
                      role=Role.APPROVER, tenant_id=TENANT)
 
     approval_ids = []
-    with pooled_connection() as conn, conn.cursor() as cur:
+    with pooled_connection(tenant_id=TENANT) as conn, conn.cursor() as cur:
         for _ in range(5):
             inv = f"lt-inv-{uuid.uuid4().hex[:8]}"
             mev = f"lt-mev-{uuid.uuid4().hex[:8]}"
             state = {
                 "investigation_id": inv, "event_id": mev,
                 "owner_id": "lt-owner", "tenant_id": TENANT,
-                "status": "OPEN", "outcome": "ABSTAIN",
+                "status": "PENDING_APPROVAL", "outcome": "REVIEW_REQUIRED",
                 "policy_config": None,
             }
             cur.execute(
                 "INSERT INTO market_events (event_id, source_id,"
                 " idempotency_key, headline, asset_class, sentiment_score,"
                 " source_type, event_time, raw_content_hash,"
-                " normalized_content_hash)"
-                " VALUES (%s,'lt',%s,'h','equity',0,'manual',now(),'h','h')",
-                (mev, f"idem-{mev}"))
+                " normalized_content_hash, tenant_id, visibility_scope,"
+                " dedupe_namespace)"
+                " VALUES (%s,'lt',%s,'h','equity',0,'manual',now(),'h','h',"
+                " %s,'tenant_private',%s)",
+                (mev, f"idem-{mev}", TENANT, TENANT))
             cur.execute(
                 "INSERT INTO investigations (investigation_id, event_id,"
                 " idempotency_key, owner_id, tenant_id, status, outcome,"
                 " graph_version, policy_version, state_json)"
-                " VALUES (%s,%s,%s,%s,%s,'OPEN','ABSTAIN','g1','p1',%s)",
+                " VALUES (%s,%s,%s,%s,%s,'PENDING_APPROVAL','REVIEW_REQUIRED','g1','p1',%s)",
                 (inv, mev, f"inv-idem-{inv}", "lt-owner", TENANT,
                  Jsonb(state)))
             approval_ids.append(inv)

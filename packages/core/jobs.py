@@ -15,8 +15,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
+from packages.core.approvals import canonical_request_fingerprint
 from packages.core.auth import require_role, require_tenant_access
 from packages.core.contracts import Actor, Role
+from packages.core.errors import IdempotencyMismatchError
 from packages.core.metrics import METRICS
 
 TERMINAL_STATES = frozenset({"SUCCEEDED", "FAILED", "CANCELLED", "REQUIRES_RECOVERY"})
@@ -66,6 +68,11 @@ class JobManager:
     ) -> dict[str, Any]:
         require_role(actor, Role.ANALYST)
         scoped_key = f"{actor.tenant_id}:job:{idempotency_key}"
+        fingerprint = canonical_request_fingerprint(
+            tenant_id=actor.tenant_id,
+            scope="job.submit",
+            payload=request_payload,
+        )
         now_iso = _utc_now().isoformat()
         job: dict[str, Any] = {
             "job_id": str(uuid4()),
@@ -76,6 +83,8 @@ class JobManager:
             "attempts": 0,
             "max_attempts": max(1, min(max_attempts, 3)),
             "request_json": request_payload,
+            "request_fingerprint": fingerprint,
+            "job_type": "run_investigation",
             "result_investigation_id": None,
             "error_code": None,
             "cancel_requested": False,
@@ -98,50 +107,107 @@ class JobManager:
             with self._lock:
                 existing_id = self._by_key.get(scoped_key)
                 if existing_id is not None:
-                    return dict(self._jobs[existing_id])
+                    existing = self._jobs[existing_id]
+                    if (
+                        existing.get("request_fingerprint")
+                        and existing["request_fingerprint"] != fingerprint
+                    ):
+                        raise IdempotencyMismatchError(
+                            "Job idempotency key was already used with a different request payload."
+                        )
+                    return dict(existing)
                 self._jobs[job["job_id"]] = job
                 self._by_key[scoped_key] = job["job_id"]
 
         METRICS.inc("jobs.submitted")
-        self._executor.submit(self._run_job, job["job_id"], runner)
+        self._executor.submit(self._run_job, job["job_id"], runner, actor.tenant_id)
         return dict(job)
 
-    def _get_raw(self, job_id: str) -> dict[str, Any] | None:
+    def _get_raw(self, job_id: str, *, tenant_id: str | None = None) -> dict[str, Any] | None:
         if self._store is not None:
-            return self._store.get_job(job_id)
+            return self._store.get_job(job_id, tenant_id=tenant_id)
         with self._lock:
             row = self._jobs.get(job_id)
             return dict(row) if row is not None else None
 
-    def _update(self, job_id: str, **fields: Any) -> dict[str, Any] | None:
+    def _update(
+        self,
+        job_id: str,
+        *,
+        tenant_id: str | None = None,
+        expected_fencing_token: int | None = None,
+        **fields: Any,
+    ) -> dict[str, Any] | None:
         fields["updated_at"] = _utc_now().isoformat()
         if self._store is not None:
-            return self._store.update_job(job_id, **fields)
+            return self._store.update_job(
+                job_id,
+                tenant_id=tenant_id,
+                expected_fencing_token=expected_fencing_token,
+                **fields,
+            )
         with self._lock:
             row = self._jobs.get(job_id)
             if row is None:
                 return None
+            if expected_fencing_token is not None and int(row.get("fencing_token", 0)) != expected_fencing_token:
+                return None
             row.update(fields)
             return dict(row)
 
-    def heartbeat(self, job_id: str, fencing_token: int) -> bool:
+    def heartbeat(self, job_id: str, fencing_token: int, *, tenant_id: str | None = None) -> bool:
         """Renew worker lease only if caller still holds the current fencing token."""
-        row = self._get_raw(job_id)
+        if self._store is not None and tenant_id is not None and hasattr(self._store, "heartbeat_job_fenced"):
+            return bool(
+                self._store.heartbeat_job_fenced(
+                    job_id=job_id,
+                    tenant_id=tenant_id,
+                    fencing_token=fencing_token,
+                    lease_seconds=self._lease_seconds,
+                )
+            )
+        row = self._get_raw(job_id, tenant_id=tenant_id)
         if row is None or row["status"] != "RUNNING":
             return False
         if int(row.get("fencing_token", 0)) != fencing_token:
             return False
         now = _utc_now()
-        self._update(
+        return self._update(
             job_id,
+            tenant_id=tenant_id,
+            expected_fencing_token=fencing_token,
             heartbeat_at=now.isoformat(),
             lease_expires_at=(now + timedelta(seconds=self._lease_seconds)).isoformat(),
-        )
-        return True
+        ) is not None
 
     def reclaim_stale_jobs(self, *, now: datetime | None = None) -> list[str]:
         """Reclaim RUNNING jobs whose lease expired (crash recovery)."""
         cutoff = now or _utc_now()
+        if self._store is not None and hasattr(self._store, "reclaim_stale_jobs_db"):
+            rows = self._store.reclaim_stale_jobs_db(now=cutoff)
+            reclaimed_ids: list[str] = []
+            for item in rows:
+                if item["new_status"] == "REQUIRES_RECOVERY":
+                    METRICS.inc("jobs.requires_recovery")
+                    try:
+                        from packages.db import notifications as notif
+
+                        notif.emit_notification(
+                            tenant_id=item["tenant_id"],
+                            actor_id=None,
+                            event_type="job_recovery",
+                            severity="warning",
+                            title=f"Job {item['job_id'][:8]} requires recovery",
+                            data={"job_id": item["job_id"], "attempts": item["attempts"]},
+                            dedupe_key=f"job_recovery:{item['job_id']}",
+                        )
+                    except Exception:  # noqa: BLE001 -- fail-open notification boundary
+                        pass
+                else:
+                    METRICS.inc("jobs.reclaimed")
+                reclaimed_ids.append(item["job_id"])
+            return reclaimed_ids
+
         reclaimed: list[str] = []
         with self._lock:
             candidates = list(self._jobs.values())
@@ -192,13 +258,19 @@ class JobManager:
             reclaimed.append(row["job_id"])
         return reclaimed
 
-    def _run_job(self, job_id: str, runner: Callable[[], dict[str, Any]]) -> None:
-        current = self._get_raw(job_id)
+    def _run_job(
+        self,
+        job_id: str,
+        runner: Callable[[], dict[str, Any]],
+        tenant_id: str | None = None,
+    ) -> None:
+        current = self._get_raw(job_id, tenant_id=tenant_id)
         if current is None:
             return
         if current.get("cancel_requested"):
             self._update(
                 job_id,
+                tenant_id=tenant_id,
                 status="CANCELLED",
                 status_history_json=_append_history(current, "CANCELLED", "cancelled_before_start"),
             )
@@ -207,12 +279,13 @@ class JobManager:
 
         max_attempts = int(current.get("max_attempts", 2))
         for attempt in range(1, max_attempts + 1):
-            latest = self._get_raw(job_id)
+            latest = self._get_raw(job_id, tenant_id=tenant_id)
             if latest is None:
                 return
             if latest.get("cancel_requested"):
                 self._update(
                     job_id,
+                    tenant_id=tenant_id,
                     status="CANCELLED",
                     status_history_json=_append_history(latest, "CANCELLED", "cancelled_before_attempt"),
                 )
@@ -223,6 +296,7 @@ class JobManager:
             token = int(latest.get("fencing_token", 0)) + 1
             self._update(
                 job_id,
+                tenant_id=tenant_id,
                 status="RUNNING",
                 attempts=attempt,
                 worker_id=self._worker_id,
@@ -233,13 +307,27 @@ class JobManager:
             )
             try:
                 result = runner()
-                after = self._get_raw(job_id) or latest
+                if self._store is not None and tenant_id is not None and hasattr(self._store, "complete_job_fenced"):
+                    ok = self._store.complete_job_fenced(
+                        job_id=job_id,
+                        tenant_id=tenant_id,
+                        fencing_token=token,
+                        result_investigation_id=result.get("investigation_id"),
+                    )
+                    if not ok:
+                        METRICS.inc("jobs.fencing_rejected")
+                        return
+                    METRICS.inc("jobs.succeeded")
+                    return
+                after = self._get_raw(job_id, tenant_id=tenant_id) or latest
                 # Fencing check: reject stale worker completion if another worker reclaimed the job.
                 if int(after.get("fencing_token", 0)) != token:
                     METRICS.inc("jobs.fencing_rejected")
                     return
                 self._update(
                     job_id,
+                    tenant_id=tenant_id,
+                    expected_fencing_token=token,
                     status="SUCCEEDED",
                     result_investigation_id=result.get("investigation_id"),
                     error_code=None,
@@ -249,10 +337,24 @@ class JobManager:
                 METRICS.inc("jobs.succeeded")
                 return
             except (OSError, RuntimeError, ValueError, KeyError, TimeoutError) as exc:
-                after = self._get_raw(job_id) or latest
+                if self._store is not None and tenant_id is not None and hasattr(self._store, "fail_job_fenced"):
+                    new_state = self._store.fail_job_fenced(
+                        job_id=job_id,
+                        tenant_id=tenant_id,
+                        fencing_token=token,
+                        error_code=type(exc).__name__,
+                        retryable=(attempt < max_attempts),
+                    )
+                    if new_state == "REQUIRES_RECOVERY":
+                        METRICS.inc("jobs.failed")
+                        return
+                    continue
+                after = self._get_raw(job_id, tenant_id=tenant_id) or latest
                 if attempt >= max_attempts:
                     self._update(
                         job_id,
+                        tenant_id=tenant_id,
+                        expected_fencing_token=token,
                         status="REQUIRES_RECOVERY",
                         error_code=type(exc).__name__,
                         lease_expires_at=None,
@@ -263,7 +365,7 @@ class JobManager:
 
     def get(self, actor: Actor, job_id: str) -> dict[str, Any]:
         require_role(actor, Role.VIEWER)
-        row = self._get_raw(job_id)
+        row = self._get_raw(job_id, tenant_id=actor.tenant_id)
         if row is None:
             raise KeyError(f"Job {job_id!r} not found")
         require_tenant_access(
@@ -281,6 +383,7 @@ class JobManager:
         new_status = "CANCELLED" if row["status"] == "QUEUED" else row["status"]
         updated = self._update(
             job_id,
+            tenant_id=actor.tenant_id,
             cancel_requested=True,
             status=new_status,
             status_history_json=_append_history(row, new_status, "cancel_requested"),

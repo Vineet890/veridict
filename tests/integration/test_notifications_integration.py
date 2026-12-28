@@ -61,13 +61,13 @@ def test_record_level_visibility_owner_only():
     # Seed a minimal investigation row so the ownership join resolves.
     from packages.db.connection import pooled_connection
     mev = f"mev-{uuid.uuid4().hex[:8]}"
-    with pooled_connection() as conn, conn.cursor() as cur:
+    with pooled_connection(tenant_id=TENANT) as conn, conn.cursor() as cur:
         cur.execute(
             "INSERT INTO market_events (event_id, source_id, idempotency_key,"
             " headline, asset_class, sentiment_score, source_type, event_time,"
-            " raw_content_hash, normalized_content_hash)"
-            " VALUES (%s,'test',%s,'h','equity',0,'manual',now(),'h','h')",
-            (mev, f"idem-{mev}"))
+            " raw_content_hash, normalized_content_hash, tenant_id, visibility_scope, dedupe_namespace)"
+            " VALUES (%s,'test',%s,'h','equity',0,'manual',now(),'h','h',%s,'tenant_private',%s)",
+            (mev, f"idem-{mev}", TENANT, TENANT))
         cur.execute(
             "INSERT INTO investigations (investigation_id, event_id,"
             " idempotency_key, owner_id, tenant_id, status, outcome,"

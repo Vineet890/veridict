@@ -38,29 +38,29 @@ def _seed_pending_investigation(owner_id: str) -> str:
         "event_id": mev,
         "owner_id": owner_id,
         "tenant_id": TENANT,
-        "status": "OPEN",
-        "outcome": "ABSTAIN",
+        "status": "PENDING_APPROVAL",
+        "outcome": "REVIEW_REQUIRED",
         "policy_config": None,
     }
-    with pooled_connection() as conn, conn.cursor() as cur:
+    with pooled_connection(tenant_id=TENANT) as conn, conn.cursor() as cur:
         cur.execute(
             "INSERT INTO market_events (event_id, source_id, idempotency_key,"
             " headline, asset_class, sentiment_score, source_type, event_time,"
-            " raw_content_hash, normalized_content_hash)"
-            " VALUES (%s,'test',%s,'h','equity',0,'manual',now(),'h','h')",
-            (mev, f"idem-{mev}"))
+            " raw_content_hash, normalized_content_hash, tenant_id, visibility_scope, dedupe_namespace)"
+            " VALUES (%s,'test',%s,'h','equity',0,'manual',now(),'h','h',%s,'tenant_private',%s)",
+            (mev, f"idem-{mev}", TENANT, TENANT))
         cur.execute(
             "INSERT INTO investigations (investigation_id, event_id,"
             " idempotency_key, owner_id, tenant_id, status, outcome,"
             " graph_version, policy_version, state_json)"
-            " VALUES (%s,%s,%s,%s,%s,'OPEN','ABSTAIN','g1','p1',%s)",
+            " VALUES (%s,%s,%s,%s,%s,'PENDING_APPROVAL','REVIEW_REQUIRED','g1','p1',%s)",
             (inv, mev, f"inv-idem-{inv}", owner_id, TENANT, Jsonb(state)))
         conn.commit()
     return inv
 
 
 def _approval_events(inv: str) -> list[dict]:
-    with pooled_connection() as conn, conn.cursor() as cur:
+    with pooled_connection(tenant_id=TENANT) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT event_id, actor_id, data FROM notification_events"
             " WHERE tenant_id=%s AND event_type='approval'"
