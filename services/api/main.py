@@ -14,6 +14,8 @@ load_dotenv()  # Load .env before importing modules that may read environment va
 
 from packages.core.auth import AuthService  # noqa: E402
 from packages.core.config import Settings, get_settings, validate_required_secrets  # noqa: E402
+from packages.core.local_mfa import LocalMfaManager  # noqa: E402
+from packages.core.profiles import validate_profile_requirements  # noqa: E402
 from packages.core.service import InvestigationService  # noqa: E402
 from services.api.middleware import (  # noqa: E402
     ActorRateLimitMiddleware,
@@ -35,6 +37,7 @@ def create_app(
 ) -> FastAPI:
     cfg = settings or get_settings()
     validate_required_secrets(cfg)
+    validate_profile_requirements()
     is_prod = cfg.env == "production"
     from packages.core.structured_logging import configure_logging
     from packages.core import otel as _otel
@@ -101,6 +104,7 @@ def create_app(
     app.state.settings = cfg
     app.state.auth_service = resolved_auth
     app.state.investigation_service = resolved_service
+    app.state.mfa_manager = LocalMfaManager(use_postgres=use_postgres)
 
     app.add_middleware(SecurityHeadersMiddleware, enable_hsts=is_prod)
     app.add_middleware(

@@ -29,6 +29,11 @@ SESSION_COOKIE = "veridict_session"
 _MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
+class MfaCodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=6, max_length=32)
+
+
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=1, max_length=128)
@@ -236,6 +241,89 @@ def logout(request: Request, response: Response) -> dict:
 @router.get("/auth/me")
 def me(actor: Actor = Depends(get_current_actor)) -> dict:
     return {"actor": actor.model_dump(mode="json"), "disclaimer": DEMO_DISCLAIMER}
+
+
+def _session_token_hash(request: Request) -> str | None:
+    auth = _get_auth(request)
+    raw = _extract_bearer(request) or request.cookies.get(SESSION_COOKIE)
+    return auth._hash_token(raw) if raw else None  # noqa: SLF001
+
+
+def _get_mfa(request: Request):
+    return request.app.state.mfa_manager
+
+
+@router.get("/auth/mfa/status")
+def mfa_status(request: Request, actor: Actor = Depends(get_current_actor)) -> dict:
+    return _get_mfa(request).status(actor.actor_id)
+
+
+@router.post("/auth/mfa/enroll")
+def mfa_enroll(request: Request, actor: Actor = Depends(get_current_actor)) -> dict:
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).enroll(actor.actor_id, actor.username or actor.actor_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "action": "mfa_enroll_started"},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_enrolled",
+    )
+    return res
+
+
+@router.post("/auth/mfa/confirm")
+def mfa_confirm(
+    payload: MfaCodeRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.enterprise_iam import IdentityError
+
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).confirm(
+            actor.actor_id,
+            payload.code,
+            session_token_hash=_session_token_hash(request),
+        )
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "method": res["method"]},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_confirmed",
+    )
+    return res
+
+
+@router.post("/auth/mfa/verify")
+def mfa_verify(
+    payload: MfaCodeRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.enterprise_iam import IdentityError
+
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).verify(
+            actor.actor_id,
+            payload.code,
+            session_token_hash=_session_token_hash(request),
+        )
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "method": res["method"]},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_verified",
+    )
+    return res
 
 
 @router.post("/events")
@@ -766,6 +854,16 @@ def system_costs(
 ) -> dict:
     service = _get_service(request)
     return service.get_cost_summary(actor)
+
+
+@router.get("/system/capabilities")
+def system_capabilities(
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.profiles import get_capabilities
+
+    require_role(actor, Role.VIEWER)
+    return get_capabilities()
 
 
 @router.get("/system/status")
