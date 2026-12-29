@@ -29,6 +29,11 @@ SESSION_COOKIE = "veridict_session"
 _MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
+class MfaCodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=6, max_length=32)
+
+
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=1, max_length=128)
@@ -236,6 +241,111 @@ def logout(request: Request, response: Response) -> dict:
 @router.get("/auth/me")
 def me(actor: Actor = Depends(get_current_actor)) -> dict:
     return {"actor": actor.model_dump(mode="json"), "disclaimer": DEMO_DISCLAIMER}
+
+
+def _session_token_hash(request: Request) -> str | None:
+    auth = _get_auth(request)
+    raw = _extract_bearer(request) or request.cookies.get(SESSION_COOKIE)
+    return auth._hash_token(raw) if raw else None  # noqa: SLF001
+
+
+def _get_mfa(request: Request):
+    return request.app.state.mfa_manager
+
+
+@router.get("/auth/mfa/status")
+def mfa_status(request: Request, actor: Actor = Depends(get_current_actor)) -> dict:
+    return _get_mfa(request).status(actor.actor_id)
+
+
+@router.post("/auth/mfa/enroll")
+def mfa_enroll(request: Request, actor: Actor = Depends(get_current_actor)) -> dict:
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).enroll(actor.actor_id, actor.username or actor.actor_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "action": "mfa_enroll_started"},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_enrolled",
+    )
+    return res
+
+
+@router.post("/auth/mfa/confirm")
+def mfa_confirm(
+    payload: MfaCodeRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.enterprise_iam import IdentityError
+
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).confirm(
+            actor.actor_id,
+            payload.code,
+            session_token_hash=_session_token_hash(request),
+        )
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "method": res["method"]},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_confirmed",
+    )
+    return res
+
+
+@router.post("/auth/mfa/verify")
+def mfa_verify(
+    payload: MfaCodeRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.enterprise_iam import IdentityError
+
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).verify(
+            actor.actor_id,
+            payload.code,
+            session_token_hash=_session_token_hash(request),
+        )
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "method": res["method"]},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_verified",
+    )
+    return res
+
+
+@router.post("/auth/mfa/disable")
+def mfa_disable(
+    payload: MfaCodeRequest,
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.enterprise_iam import IdentityError
+
+    service = _get_service(request)
+    try:
+        res = _get_mfa(request).disable(actor.actor_id, payload.code)
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    service.audit_log.append(
+        {"user_id": actor.actor_id, "sessions_revoked": True},
+        actor_type="user",
+        actor_id=actor.actor_id,
+        event_type="auth.mfa_disabled",
+    )
+    return res
 
 
 @router.post("/events")
@@ -520,6 +630,37 @@ def verify_audit(
         raise HTTPException(status_code=403, detail=str(exc))
 
 
+@router.post("/audit/checkpoints/sign")
+def sign_audit_checkpoint(
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    """P0-07 local: sign current audit chain head with local Ed25519 keyring."""
+    import os
+    from pathlib import Path
+
+    from packages.core.enterprise_iam import IdentityError
+    from packages.core.local_ed25519 import LocalFileEd25519Provider
+
+    service = _get_service(request)
+    try:
+        require_role(actor, Role.ADMIN)
+        _get_mfa(request).require_step_up_if_enabled(
+            actor.actor_id, _session_token_hash(request)
+        )
+        verdict = service.verify_audit(actor)
+        key_dir = Path(os.getenv("VERIDICT_KEY_DIR", ".veridict_keys"))
+        provider = LocalFileEd25519Provider(key_dir)
+        seq = int(verdict.head_sequence or verdict.record_count or 0)
+        head_hash = str(verdict.head_hash or ("0" * 64))
+        cp = provider.sign_checkpoint(sequence=seq, record_hash=head_hash)
+        return {**cp, "chain_valid": verdict.valid}
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
 @router.get("/audit/events")
 def list_audit_events(
     request: Request,
@@ -646,13 +787,20 @@ def decide_policy_proposal(
     actor: Actor = Depends(get_current_actor),
 ) -> dict:
     service = _get_service(request)
+    from packages.core.enterprise_iam import IdentityError
+
     try:
+        _get_mfa(request).require_step_up_if_enabled(
+            actor.actor_id, _session_token_hash(request)
+        )
         return service.approve_policy_change(
             actor,
             request_id,
             decision=payload.decision,
             decision_reason=payload.decision_reason,
         )
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
     except ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except PermissionError as exc:
@@ -766,6 +914,16 @@ def system_costs(
 ) -> dict:
     service = _get_service(request)
     return service.get_cost_summary(actor)
+
+
+@router.get("/system/capabilities")
+def system_capabilities(
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    from packages.core.profiles import get_capabilities
+
+    require_role(actor, Role.VIEWER)
+    return get_capabilities()
 
 
 @router.get("/system/status")
@@ -995,11 +1153,15 @@ def issuer_filings(
     with pooled_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """
-            SELECT source_id, title, url, published_at, metadata
-            FROM documents
-            WHERE source_type = 'sec_10k'
-              AND upper(metadata->>'ticker') = %s
-            ORDER BY published_at DESC NULLS LAST
+            SELECT d.source_id, d.title, d.url, d.published_at, d.ingested_at, d.metadata,
+                   COUNT(c.id) AS chunk_count,
+                   MIN(c.embedding_model) AS embedding_model
+            FROM documents d
+            LEFT JOIN chunks c ON c.document_id = d.id
+            WHERE d.source_type = 'sec_10k'
+              AND upper(d.metadata->>'ticker') = %s
+            GROUP BY d.id
+            ORDER BY d.published_at DESC NULLS LAST
             LIMIT 20
             """,
             (t,),
@@ -1011,8 +1173,13 @@ def issuer_filings(
             {
                 "source_id": r[0], "title": r[1], "url": r[2],
                 "published_at": r[3].isoformat() if r[3] else None,
-                "accession": (r[4] or {}).get("accession"),
-                "form": (r[4] or {}).get("form"),
+                "ingested_at": r[4].isoformat() if r[4] else None,
+                "accession": (r[5] or {}).get("accession"),
+                "form": (r[5] or {}).get("form"),
+                "content_hash": (r[5] or {}).get("content_hash"),
+                "extraction_version": (r[5] or {}).get("extraction_version"),
+                "chunk_count": int(r[6] or 0),
+                "embedding_model": r[7],
             }
             for r in rows
         ],

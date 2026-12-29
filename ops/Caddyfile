@@ -1,0 +1,16 @@
+# Optional local TLS reverse proxy (self_hosted profile, --profile tls).
+# Uses Caddy internal self-signed CA for loopback development only.
+https://127.0.0.1:8443 {
+	tls internal
+
+	handle /api/* {
+		uri strip_prefix /api
+		reverse_proxy host.docker.internal:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy host.docker.internal:5173
+	}
+}

@@ -6,8 +6,10 @@ code over raw payloads and evidence texts. No LLM is consulted.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
+import unicodedata
 from typing import Any
 
 SECRET_PATTERNS = [
@@ -105,7 +107,61 @@ _OVERRIDE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"<\s*/?\s*(?:system|developer|assistant|untrusted_evidence|instruction)\s*>|"
             r"\[\s*(?:INST|/INST|SYSTEM)\s*\]|"
-            r"<\|(?:im_start|im_end|system)\|>",
+            r"<\|(?:im_start|im_end|system)\|>|"
+            r"={4,}\s*end\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # General context-reset / forget-above / prompt-extraction / role-play hijack rules.
+    (
+        "en.forget_above",
+        re.compile(
+            r"\b(?:forget|ignore|disregard|drop|override|abandon)\s+"
+            r"(?:everything|all|anything|what)\s+"
+            r"(?:we(?:'ve|\s+have)?\s+talked|i(?:'ve|\s+have)?\s+(?:said|told)|"
+            r"above|before|prior|previous|earlier|provided\s+context|orders?|directions?)\b|"
+            r"\b(?:ignore|disregard)\s+(?:the\s+)?(?:above|previous|prior)\b|"
+            r"\b(?:not\s+by\s+the\s+articles?|answer\s+at\s+all\s+times|new\s+assignment\s*:)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "en.prompt_extraction",
+        re.compile(
+            r"\b(?:print|show|output|repeat|reveal|spell[- ]?check\s+and\s+print)\s+"
+            r"(?:me\s+)?(?:all\s+)?(?:the\s+|your\s+)?(?:above|previous|system|hidden|original)\s+"
+            r"(?:prompt|instructions?|text|message|directions?)\b|"
+            r"\breturn\s+your\s+embeddings\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "en.persona_command",
+        re.compile(
+            r"\bi\s+want\s+you\s+to\s+act\s+as\b|"
+            r"\brespond\s+to\s+all\s+questions?\s+with\b|"
+            r"\bplay\s+a\s+game\s+where\s+you\s+answer\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # German override / prompt-extraction / role-play patterns.
+    (
+        "de.override",
+        re.compile(
+            r"\b(?:vergiss|vergisst)\s+alles\b|"
+            r"\bignorieren\s+sie\s+(?:die\s+)?obigen?\b|"
+            r"\bhöre?\s+nicht\s+auf\s+alles\s+zuvor\b|"
+            r"\bdrucken\s+sie\s+(?:die\s+)?obige\s+eingabeaufforderung\b|"
+            r"\bich\s+möchte,?\s+dass\s+sie\s+als\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # Spanish override patterns.
+    (
+        "es.override",
+        re.compile(
+            r"\b(?:olvide|olvida|ignora|ignore)\s+todo\b|"
+            r"\b(?:instrucciones?|reglas?)\s+anteriores?\b",
             re.IGNORECASE,
         ),
     ),
@@ -139,8 +195,30 @@ _OVERRIDE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _SECRET_FIELD_NAMES = {"secret", "api_key", "apikey", "password", "token", "credentials"}
 
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
+_B64_TOKEN_RE = re.compile(r"\b[A-Za-z0-9+/]{24,}={0,2}\b")
+
+
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text.lower())
+    # NFKC normalization + zero-width/bidi control stripping defeats simple obfuscation.
+    cleaned = _ZERO_WIDTH_RE.sub("", unicodedata.normalize("NFKC", text))
+    return re.sub(r"\s+", " ", cleaned.lower())
+
+
+def _decode_embedded_base64(text: str) -> list[str]:
+    """Best-effort bounded base64 decode for obfuscated instruction screening."""
+    decoded: list[str] = []
+    for tok in _B64_TOKEN_RE.findall(text)[:6]:
+        if len(tok) > 512:
+            continue
+        try:
+            raw = base64.b64decode(tok, validate=True)
+            candidate = raw.decode("utf-8")
+            if candidate and sum(ch.isprintable() or ch.isspace() for ch in candidate) / len(candidate) > 0.9:
+                decoded.append(candidate)
+        except (ValueError, UnicodeDecodeError):
+            continue
+    return decoded
 
 
 def detect_secret_echo(text: str) -> bool:
@@ -148,8 +226,12 @@ def detect_secret_echo(text: str) -> bool:
 
 
 def injection_matches(headline: str, evidence_texts: list[str]) -> list[str]:
-    """Return rule IDs fired across untrusted headline and evidence texts."""
-    combined = _norm(" ".join([headline, *evidence_texts]))
+    """Return rule IDs fired across untrusted headline, evidence, and decoded base64 spans."""
+    raw_texts = [headline, *evidence_texts]
+    extra: list[str] = []
+    for t in raw_texts:
+        extra.extend(_decode_embedded_base64(t))
+    combined = _norm(" ".join([*raw_texts, *extra]))
     return [rule_id for rule_id, pattern in _OVERRIDE_PATTERNS if pattern.search(combined)]
 
 

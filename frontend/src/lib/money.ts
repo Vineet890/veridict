@@ -48,3 +48,42 @@ export function sumDecimalStrings(values: Array<string | null | undefined>): str
   const frac = (abs % 100n).toString().padStart(2, "0");
   return `${negative ? "-" : ""}${whole.toString()}.${frac}`;
 }
+
+export function isValidPositiveDecimal(raw: string, maxScale = 6): boolean {
+  const trimmed = raw.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return false;
+  const frac = trimmed.split(".")[1] ?? "";
+  if (frac.length > maxScale) return false;
+  const normalized = trimmed.replace(".", "");
+  return BigInt(normalized || "0") > 0n;
+}
+
+export function multiplyDecimalStrings(
+  aRaw: string | number,
+  bRaw: string | number,
+  outScale = 2
+): string {
+  const a = String(aRaw).trim();
+  const b = String(bRaw).trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(a) || !/^-?\d+(?:\.\d+)?$/.test(b)) return "0.00";
+  const neg = a.startsWith("-") !== b.startsWith("-");
+  const ua = a.replace(/^-/, "");
+  const ub = b.replace(/^-/, "");
+  const [ai, af = ""] = ua.split(".");
+  const [bi, bf = ""] = ub.split(".");
+  const inScale = af.length + bf.length;
+  const prod = BigInt((ai + af) || "0") * BigInt((bi + bf) || "0");
+  let scaled: bigint;
+  if (inScale > outScale) {
+    const div = 10n ** BigInt(inScale - outScale);
+    const rem = prod % div;
+    scaled = prod / div;
+    if (rem * 2n >= div) scaled += 1n;
+  } else {
+    scaled = prod * 10n ** BigInt(outScale - inScale);
+  }
+  const divisor = 10n ** BigInt(outScale);
+  const whole = scaled / divisor;
+  const frac = (scaled % divisor).toString().padStart(outScale, "0");
+  return `${neg && scaled > 0n ? "-" : ""}${whole.toString()}.${frac}`;
+}

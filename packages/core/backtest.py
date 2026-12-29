@@ -1,9 +1,17 @@
-"""Time-aware outcome backtesting with strict zero-future-leakage checks."""
+"""Time-aware outcome backtesting with strict zero-future-leakage checks (FIN-08).
+
+Uses strict Decimal arithmetic and compares predicted scenario impact fractions
+against transparent naive baselines (constant 0.05 and zero-shock 0.00).
+Clearly marks synthetic datasets so they are never misrepresented as real market performance.
+"""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
+from math import sqrt
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -130,7 +138,10 @@ def run_backtest(
 
     evaluated = [r for r in results if r.abs_error is not None]
     mae = (
-        (sum((r.abs_error for r in evaluated if r.abs_error is not None), Decimal("0")) / Decimal(len(evaluated))).quantize(Decimal("0.0001"))
+        (
+            sum((r.abs_error for r in evaluated if r.abs_error is not None), Decimal("0"))
+            / Decimal(len(evaluated))
+        ).quantize(Decimal("0.0001"))
         if evaluated
         else None
     )
@@ -145,3 +156,85 @@ def run_backtest(
         direction_hit_rate=round(hit_rate, 4) if hit_rate is not None else None,
         results=results,
     )
+
+
+@dataclass(frozen=True)
+class BacktestSample:
+    sample_id: str
+    event_time: datetime
+    available_at: datetime
+    predicted_impact: Decimal | None
+    realized_drop: Decimal
+    source_label: str = "synthetic"
+
+
+def run_chronological_backtest(
+    samples: list[BacktestSample],
+    *,
+    as_of_cutoff: datetime,
+    dataset_version: str = "local-v1",
+    is_synthetic: bool = True,
+    constant_baseline: Decimal = Decimal("0.05"),
+) -> dict[str, Any]:
+    """Evaluate samples strictly available at or before `as_of_cutoff` (zero look-ahead)."""
+    cutoff = ensure_utc(as_of_cutoff)
+    eligible = [
+        s
+        for s in sorted(samples, key=lambda x: ensure_utc(x.event_time))
+        if ensure_utc(s.event_time) <= cutoff and ensure_utc(s.available_at) <= cutoff
+    ]
+    excluded_future = len(samples) - len(eligible)
+    assessed = [s for s in eligible if s.predicted_impact is not None]
+
+    def _mae(preds: list[Decimal], actuals: list[Decimal]) -> Decimal | None:
+        if not preds:
+            return None
+        total = sum((abs(p - a) for p, a in zip(preds, actuals)), start=Decimal("0"))
+        return (total / Decimal(len(preds))).quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
+
+    def _rmse(preds: list[Decimal], actuals: list[Decimal]) -> Decimal | None:
+        if not preds:
+            return None
+        mse = sum(((p - a) ** 2 for p, a in zip(preds, actuals)), start=Decimal("0")) / Decimal(
+            len(preds)
+        )
+        return Decimal(str(round(sqrt(float(mse)), 4)))
+
+    preds = [s.predicted_impact for s in assessed if s.predicted_impact is not None]
+    actuals = [s.realized_drop for s in assessed]
+    const_preds = [constant_baseline for _ in actuals]
+    zero_preds = [Decimal("0.00") for _ in actuals]
+
+    model_mae = _mae(preds, actuals)
+    const_mae = _mae(const_preds, actuals)
+    zero_mae = _mae(zero_preds, actuals)
+    coverage = round(len(assessed) / len(eligible), 4) if eligible else 0.0
+    return {
+        "dataset_version": dataset_version,
+        "as_of_cutoff": cutoff.isoformat(),
+        "is_synthetic": is_synthetic,
+        "warning": (
+            "Synthetic backtest fixture — does NOT prove predictive market performance."
+            if is_synthetic
+            else "Historical scenario evaluation — not investment advice."
+        ),
+        "total_samples": len(samples),
+        "eligible_count": len(eligible),
+        "excluded_future_count": excluded_future,
+        "assessed_count": len(assessed),
+        "coverage": coverage,
+        "metrics": {
+            "model_mae": format(model_mae, "f") if model_mae is not None else None,
+            "model_rmse": (
+                format(_rmse(preds, actuals), "f") if _rmse(preds, actuals) is not None else None
+            ),
+        },
+        "baselines": {
+            "constant_value": format(constant_baseline, "f"),
+            "constant_mae": format(const_mae, "f") if const_mae is not None else None,
+            "zero_shock_mae": format(zero_mae, "f") if zero_mae is not None else None,
+            "beats_constant_baseline": (
+                model_mae < const_mae if (model_mae is not None and const_mae is not None) else None
+            ),
+        },
+    }

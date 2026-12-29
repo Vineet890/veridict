@@ -1,0 +1,40 @@
+# Optional SELF_HOSTED observability & local TLS profile.
+# NOT started by default `docker compose up` (keeps default laptop footprint small).
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.selfhosted.yml --profile obs up -d
+#   docker compose -f docker-compose.yml -f docker-compose.selfhosted.yml --profile tls up -d
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: ["obs"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    security_opt:
+      - no-new-privileges:true
+
+  grafana:
+    image: grafana/grafana-oss:11.5.2
+    profiles: ["obs"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2.9-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+    security_opt:
+      - no-new-privileges:true
