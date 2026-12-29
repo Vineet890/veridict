@@ -173,12 +173,37 @@ export default function App() {
   const [jobStatus, setJobStatus] = useState<string | null>(null);
   const submitKeyRef = useRef<string | null>(null);
   const jobAbortRef = useRef<AbortController | null>(null);
+  const actorRef = useRef<Actor | null>(null);
+  const [pausedJobId, setPausedJobId] = useState<string | null>(null);
+
+  useEffect(() => {
+    actorRef.current = actor;
+  }, [actor]);
 
   const openCompletedInvestigation = useCallback(
-    async (invId: string | null) => {
+    async (invId: string | null, owner?: { actor_id: string; tenant_id: string }) => {
+      // Prevent stale async callbacks from updating another user's UI after logout/switch.
+      if (owner) {
+        const cur = actorRef.current;
+        if (!cur || cur.actor_id !== owner.actor_id || cur.tenant_id !== owner.tenant_id) {
+          return;
+        }
+      }
       await refreshAll();
+      if (owner) {
+        const cur = actorRef.current;
+        if (!cur || cur.actor_id !== owner.actor_id || cur.tenant_id !== owner.tenant_id) {
+          return;
+        }
+      }
       if (!invId) return;
       const detail = await api.getInvestigation(invId).catch(() => null);
+      if (owner) {
+        const cur = actorRef.current;
+        if (!cur || cur.actor_id !== owner.actor_id || cur.tenant_id !== owner.tenant_id) {
+          return;
+        }
+      }
       if (detail) {
         setSelected(normalizeInvestigation(detail));
         setTraceInvestigationId(invId);
@@ -188,6 +213,43 @@ export default function App() {
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
+  );
+
+  const startJobPolling = useCallback(
+    async (jobId: string, owner: { actor_id: string; tenant_id: string }) => {
+      const storageKey = activeJobStorageKey(owner.tenant_id, owner.actor_id);
+      sessionStorage.setItem(storageKey, jobId);
+      setPausedJobId(null);
+      jobAbortRef.current?.abort();
+      const ac = new AbortController();
+      jobAbortRef.current = ac;
+      const outcome = await pollDurableJob(jobId, ac.signal, {
+        getJob: (id) => api.getInvestigationJob(id),
+        onStatus: (label) => {
+          const cur = actorRef.current;
+          if (cur && cur.actor_id === owner.actor_id && cur.tenant_id === owner.tenant_id) {
+            setJobStatus(label || null);
+          }
+        },
+        onClearStored: () => sessionStorage.removeItem(storageKey),
+        onComplete: async (completedId) => {
+          await openCompletedInvestigation(completedId, owner);
+        },
+        onError: (msg) => {
+          const cur = actorRef.current;
+          if (cur && cur.actor_id === owner.actor_id && cur.tenant_id === owner.tenant_id) {
+            setError(msg);
+          }
+        },
+      });
+      if (outcome === "paused") {
+        const cur = actorRef.current;
+        if (cur && cur.actor_id === owner.actor_id && cur.tenant_id === owner.tenant_id) {
+          setPausedJobId(jobId);
+        }
+      }
+    },
+    [openCompletedInvestigation]
   );
 
   const refreshAll = useCallback(async () => {
@@ -323,26 +385,16 @@ export default function App() {
       let invId = submitted.result_investigation_id ?? null;
       const initialStatus = submitted.status.toLowerCase();
       if (!api.isDemoActive() && initialStatus !== "succeeded" && initialStatus !== "failed") {
-        const storageKey = actor ? activeJobStorageKey(actor.tenant_id, actor.actor_id) : null;
-        if (storageKey) sessionStorage.setItem(storageKey, submitted.job_id);
-        jobAbortRef.current?.abort();
-        const ac = new AbortController();
-        jobAbortRef.current = ac;
         submitKeyRef.current = null;
         setHeadline("");
         setShowCreate(false);
         setSubmitting(false);
-        await pollDurableJob(submitted.job_id, ac.signal, {
-          getJob: (id) => api.getInvestigationJob(id),
-          onStatus: (label) => setJobStatus(label || null),
-          onClearStored: () => {
-            if (storageKey) sessionStorage.removeItem(storageKey);
-          },
-          onComplete: async (completedId) => {
-            await openCompletedInvestigation(completedId);
-          },
-          onError: (msg) => setError(msg),
-        });
+        if (actor) {
+          await startJobPolling(submitted.job_id, {
+            actor_id: actor.actor_id,
+            tenant_id: actor.tenant_id,
+          });
+        }
         return;
       }
 
@@ -350,7 +402,10 @@ export default function App() {
       setHeadline("");
       setJobStatus(null);
       setShowCreate(false);
-      await openCompletedInvestigation(invId);
+      await openCompletedInvestigation(
+        invId,
+        actor ? { actor_id: actor.actor_id, tenant_id: actor.tenant_id } : undefined
+      );
     } catch (err) {
       setJobStatus(null);
       setError(humanError(err, "Investigation failed"));
@@ -365,22 +420,14 @@ export default function App() {
     const storageKey = activeJobStorageKey(actor.tenant_id, actor.actor_id);
     const activeJobId = sessionStorage.getItem(storageKey);
     if (!activeJobId) return;
-    jobAbortRef.current?.abort();
-    const ac = new AbortController();
-    jobAbortRef.current = ac;
-    void pollDurableJob(activeJobId, ac.signal, {
-      getJob: (id) => api.getInvestigationJob(id),
-      onStatus: (label) => setJobStatus(label || null),
-      onClearStored: () => sessionStorage.removeItem(storageKey),
-      onComplete: async (completedId) => {
-        await openCompletedInvestigation(completedId);
-      },
-      onError: (msg) => setError(msg),
+    void startJobPolling(activeJobId, {
+      actor_id: actor.actor_id,
+      tenant_id: actor.tenant_id,
     });
     return () => {
-      ac.abort();
+      jobAbortRef.current?.abort();
     };
-  }, [actor, openCompletedInvestigation]);
+  }, [actor, startJobPolling]);
 
   async function handleSelect(id: string) {
     setError(null);
@@ -704,8 +751,29 @@ export default function App() {
           </div>
         </header>
 
-        {(Object.keys(panelErrors).length > 0 || error) && (
+        {(Object.keys(panelErrors).length > 0 || error || pausedJobId) && (
           <div className="mx-auto w-full max-w-[1440px] space-y-2 px-6 pt-6 lg:px-9">
+            {pausedJobId && actor && (
+              <Alert>
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Job <span className="mono">{pausedJobId.slice(0, 8)}</span> is still running in the background.
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void startJobPolling(pausedJobId, {
+                        actor_id: actor.actor_id,
+                        tenant_id: actor.tenant_id,
+                      })
+                    }
+                  >
+                    Resume tracking
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
             {Object.keys(panelErrors).length > 0 && (
               <Alert variant="destructive">
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-2">

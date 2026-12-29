@@ -73,6 +73,10 @@ class Settings(BaseModel):
     rerank_pool_size: int = Field(default=20, ge=1, le=50)
     retrieval_top_k: int = Field(default=3, ge=1, le=10)
     scout_top_k: int = Field(default=3, ge=1, le=10)
+    # Tune-split ablation (N=16) showed hybrid RRF (R@3=0.3250, MRR=0.7365)
+    # outperforms ms-marco-MiniLM-L-6-v2 reranking (R@3=0.1875, MRR=0.6042)
+    # on 10-K Item 1A risk factors. Keep reranker strictly opt-in.
+    use_reranker: bool = False
     embedding_model_revision: str = "main"
     reranker_model_revision: str = "main"
     # Empirically calibrated on real SEC 10-K Item 1A chunks with
@@ -244,6 +248,7 @@ def load_settings() -> Settings:
         rerank_pool_size=int(os.getenv("VERIDICT_RERANK_POOL_SIZE", "20")),
         retrieval_top_k=int(os.getenv("VERIDICT_RETRIEVAL_TOP_K", "3")),
         scout_top_k=int(os.getenv("VERIDICT_SCOUT_TOP_K", "3")),
+        use_reranker=os.getenv("VERIDICT_USE_RERANKER", "false").strip().lower() in {"1", "true", "yes", "on"},
         embedding_model_revision=os.getenv("EMBEDDING_MODEL_REVISION", "main").strip() or "main",
         reranker_model_revision=os.getenv("RERANKER_MODEL_REVISION", "main").strip() or "main",
         rerank_min_score=float(os.getenv("VERIDICT_RERANK_MIN_SCORE", "-9.0")),

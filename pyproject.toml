@@ -49,4 +49,5 @@ pythonpath = ["."]
 testpaths = ["tests"]
 markers = [
     "integration: slow tests that call real external services",
+    "e2e: browser E2E tests requiring built frontend/dist and Playwright Chromium",
 ]
