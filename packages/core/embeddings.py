@@ -25,7 +25,8 @@ def get_model() -> Any:
         configure_ml_runtime()
         from sentence_transformers import SentenceTransformer
 
-        _model = SentenceTransformer(MODEL_NAME)
+        rev = get_settings().embedding_model_revision
+        _model = SentenceTransformer(MODEL_NAME, revision=rev if rev and rev != "main" else None)
     return _model
 
 

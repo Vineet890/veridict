@@ -61,6 +61,46 @@ class InvestigationState(TypedDict, total=False):
     allow_fixture_prices: bool
 
 
+_POSITIVE_RISK_TERMS = (
+    "no material impact",
+    "immaterial",
+    "offset",
+    "mitigated",
+    "strong growth",
+    "record revenue",
+    "beats estimates",
+    "upgraded",
+)
+_NEGATIVE_RISK_TERMS = (
+    "material adverse",
+    "significant loss",
+    "severe disruption",
+    "sanction",
+    "lawsuit",
+    "cybersecurity incident",
+    "shortfall",
+    "impairment",
+    "supply chain disruption",
+)
+
+
+def detect_source_conflict(evidence: list[dict[str, Any]]) -> bool:
+    """AI-09: Flag conflicting directional signals across distinct evidence sources."""
+    if len(evidence) < 2:
+        return False
+    pos_sources: set[str] = set()
+    neg_sources: set[str] = set()
+    for item in evidence:
+        text = str(item.get("content") or "").lower()
+        src = str(item.get("source_id") or item.get("id") or "")
+        if any(term in text for term in _POSITIVE_RISK_TERMS):
+            pos_sources.add(src)
+        if any(term in text for term in _NEGATIVE_RISK_TERMS):
+            neg_sources.add(src)
+    # Conflict only when distinct sources disagree on direction.
+    return bool(pos_sources and neg_sources and (pos_sources != neg_sources))
+
+
 def _check_step_budget(state: InvestigationState) -> int:
     limit = get_settings().max_graph_steps
     current = int(state.get("step_count", 0)) + 1
@@ -110,8 +150,9 @@ def _news_scout_impl(state: InvestigationState) -> dict:
     try:
         hits: list[dict] = []
         seen_hashes: set[str] = set()
+        per_issuer_k = get_settings().scout_top_k
         for ticker in tickers:
-            found, _, _ = retrieve_evidence(event.headline, ticker=ticker, top_k=2)
+            found, _, _ = retrieve_evidence(event.headline, ticker=ticker, top_k=per_issuer_k)
             for hit in found:
                 fp = hit.get("content_hash") or str(hit.get("id"))
                 if fp not in seen_hashes:
@@ -302,6 +343,7 @@ def _critic_agent_impl(state: InvestigationState) -> dict:
         fallback_used=bool(judgment.fallback_used) if judgment else False,
         fallback_reason=judgment.fallback_reason if judgment else None,
         injection_suspected=bool(judgment.injection_suspected) if judgment else False,
+        source_conflict=detect_source_conflict(evidence),
         calculation=calc,
         retrieval_failed=bool(state.get("retrieval_failed", False)),
     )

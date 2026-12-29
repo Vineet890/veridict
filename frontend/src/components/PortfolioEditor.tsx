@@ -38,10 +38,40 @@ export function savePortfoliosToStorage(list: SavedPortfolio[]) {
   }
 }
 
+const MAX_CSV_BYTES = 128 * 1024;
+const MAX_CSV_ROWS = 200;
+
+function splitCsvRow(line: string): string[] {
+  const fields: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      fields.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current.trim());
+  return fields;
+}
+
 export function parsePortfolioCsv(text: string): {
   positions: PortfolioPosition[];
   error: string | null;
 } {
+  if (text.length > MAX_CSV_BYTES) {
+    return { positions: [], error: `CSV exceeds ${MAX_CSV_BYTES / 1024} KB limit.` };
+  }
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -49,9 +79,12 @@ export function parsePortfolioCsv(text: string): {
   if (!lines.length) {
     return { positions: [], error: "CSV is empty." };
   }
+  if (lines.length > MAX_CSV_ROWS + 1) {
+    return { positions: [], error: `CSV exceeds maximum of ${MAX_CSV_ROWS} position rows.` };
+  }
   const out: PortfolioPosition[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const cols = lines[i].split(",").map((c) => c.trim());
+    const cols = splitCsvRow(lines[i]);
     if (i === 0 && /^ticker$/i.test(cols[0] ?? "")) continue;
     const ticker = (cols[0] ?? "").toUpperCase();
     const quantity = Number(cols[1]);

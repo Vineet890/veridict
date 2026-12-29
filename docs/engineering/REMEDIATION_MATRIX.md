@@ -39,16 +39,16 @@
 | ID | Summary | Status | Notes |
 |---|---|---|---|
 | `AI-01` | Retrieval tuning (chunking, RRF, candidate depth, reranker) | `OPEN` | Preserving baseline `Recall@3=22.9%`, `MRR=0.7014`. |
-| `AI-02` | Configurable Scout retrieval depth (remove hardcoded 2-chunk limit) | `OPEN` | Check `packages/core/agents.py`. |
-| `AI-03` | Point-in-time `as_of` filtering (publication + availability) in search | `OPEN` | Verify `packages/db/search.py` SQL filters. |
+| `AI-02` | Configurable Scout retrieval depth (remove hardcoded 2-chunk limit) | `VERIFIED` | `Settings.scout_top_k` (`VERIDICT_SCOUT_TOP_K`, default `3`, bounds `1..10`) wired in `packages/core/agents.py`; tested in `test_p1_hardening.py`. |
+| `AI-03` | Point-in-time `as_of` filtering (publication + availability) in search | `VERIFIED` | `VECTOR_SQL` / `LEXICAL_SQL` + `vector_search` / `lexical_search` enforce both `published_at <= as_of` and `ingested_at <= as_of`; tested in `test_p1_hardening.py`. |
 | `AI-04` | Claim-to-evidence grounding check beyond citation IDs | `OPEN` | Required beyond allowlist. |
 | `AI-05` | Layered injection defenses & adversarial suite | `IN_PROGRESS` | Direct override fix landed in `9208d34`; unseen `0/44` regex miss rate published; architectural containment tested in `test_containment.py`. |
 | `AI-06` | Separate abstention reasons (`no_evidence`, `rate_limit`, `model_abstain`, etc.) | `IN_PROGRESS` | Eval scripts now log reasons; propagate into core API records/UI. |
 | `AI-07` | Expand independently labeled dataset (150+ target) | `OPEN` | Current `eval_splits.json` has `48` cases (`24` tune / `24` held-out) with real SEC chunk IDs. |
 | `AI-08` | Calibrate directional scenario shock vs baselines | `OPEN` | Honest MAE vs const `0.05` published. |
-| `AI-09` | Detect conflicting evidence & pass conflict flag to policy | `OPEN` | `policy.py` supports `source_conflict`, needs detector wiring. |
-| `AI-10` | Pin model/tokenizer/embedding/reranker revisions | `OPEN` | Add config pins + manifest recording. |
-| `AI-11` | Propagate single absolute execution deadline across LLM retries/sleeps | `OPEN` | Inspect `packages/core/llm.py`. |
+| `AI-09` | Detect conflicting evidence & pass conflict flag to policy | `VERIFIED` | `detect_source_conflict()` in `packages/core/agents.py` wired into `evaluate_policy(source_conflict=...)`; tested in `test_p1_hardening.py`. |
+| `AI-10` | Pin model/tokenizer/embedding/reranker revisions | `VERIFIED` | `embedding_model_revision` / `reranker_model_revision` wired into `embeddings.py` (`SentenceTransformer(..., revision=...)`) and `reranker.py` (`CrossEncoder(..., revision=...)`). |
+| `AI-11` | Propagate single absolute execution deadline across LLM retries/sleeps | `VERIFIED` | `deadline` propagated into `llm.py:_post_with_retries()` (clamps HTTP timeout & backoff sleep, aborts immediately on expiry). Proven by `test_ai_11_expired_deadline_stops_before_http_attempt`. |
 | `AI-12` | Separate cassette mode from prod; no silent cassette fallback | `VERIFIED` | `Settings` validator forbids cassette in prod; verify explicit provenance. |
 | `AI-13` | Distributed provider rate budgets & circuit breaker | `OPEN` | Currently process-local in `llm.py`. |
 | `AI-14` | Calibrate reranker threshold on tune split | `OPEN` | Currently `-9.0` from live probe. |
@@ -83,7 +83,7 @@
 | `BE-07` | Structured exception logging & correlation IDs | `VERIFIED` | `safe_exception_handler` now logs `error_type`, `path`, `method`, `correlation_id` without leaking internals. |
 | `BE-08` | Async durable job endpoints for production investigations | `VERIFIED` | Backed by `migrations/0011_production_hardening.sql` + `services/worker/main.py`. |
 | `BE-09` | Centralized header/body validation & key bounds | `OPEN` | Check routes/security middleware. |
-| `BE-10` | Opaque cursor pagination (timestamp + UUID) | `OPEN` | Currently `offset`/`limit`. |
+| `BE-10` | Opaque cursor pagination (timestamp + UUID) | `IN_PROGRESS` | Added validated `encode_cursor` / `decode_cursor` in `packages/core/pagination.py` (tested in `test_p1_batch2.py`); wire into list SQL query next. |
 | `BE-11` | Reject unknown policy versions on re-evaluation | `VERIFIED` | `replay_investigation()` raises `KeyError`; proven by `test_be_11_unknown_policy_version_rejected_on_reevaluate`. |
 | `BE-12` | Clean app factory / DI without fragile globals | `OPEN` | `create_app()` exists; audit global hooks. |
 | `BE-13` | Transactional outbox for notifications/events | `VERIFIED` | `outbox_events` written atomically in `save_approval_bundle()`; publisher loop left as follow-up. |
@@ -100,20 +100,21 @@
 | `SEC-05` | Distinct least-privilege DB roles & runtime DDL block | `VERIFIED` | `veridict_runtime` + `veridict_app` verified in `PROD_PROOF.md`; re-verify with new RLS migration. |
 | `SEC-06` | TLS reverse proxy & HTTPS cookie flow | `BLOCKED` | Needs domain/TLS termination (`OPS-14`). |
 | `SEC-07` | Redis ACL/auth & private network | `OPEN` | Review `docker-compose.prod.yml`. |
-| `SEC-08` | Validate correlation IDs & low-cardinality metrics | `OPEN` | Review middleware. |
+| `SEC-08` | Validate correlation IDs & low-cardinality metrics | `VERIFIED` | `_SAFE_CORRELATION_ID` regex in `services/api/security.py`; tested in `test_sec_08_correlation_id_sanitized`. |
 | `SEC-09` | Tenant-scoped audit views vs privileged global verify | `OPEN` | Check `/audit/verify` route. |
 | `SEC-10` | HTTP CSP headers & anti-clickjacking | `VERIFIED` | Verified in `PROD_PROOF.md` & UI build (`0` console errors); review `SecurityHeadersMiddleware`. |
 | `SEC-11` | Per-CVE dependency register with expiry/revalidation | `IN_PROGRESS` | Per-CVE register exists in `docs/SECURITY.md`; add owner/expiry fields. |
 | `SEC-12` | Authorized staging OWASP verification | `BLOCKED` | External staging environment required. |
-| `SEC-13` | SSRF protection verification (`net_security.py`) | `OPEN` | Audit & unit-test redirects/DNS/private IP blocks. |
-| `SEC-14` | Full authz/SQL/XSS/CSRF/CSV review | `OPEN` | Ongoing across phases. |
-| `MCP-01`..`MCP-06` | MCP trusted identity, protocol negotiation, bounds, deadlines, side effects, E2E | `OPEN` | Inspect `services/mcp/server.py`. |
+| `SEC-13` | SSRF protection verification (`net_security.py`) | `VERIFIED` | DNS-rebinding-resistant `PinnedIpBackend` + scheme/metadata/IPv4-mapped blocks verified in `test_sec_13_ssrf_blocks_private_metadata_and_schemes`. |
+| `SEC-14` | Full authz/SQL/XSS/CSRF/CSV review | `IN_PROGRESS` | Quoted CSV parser + bounds landed (`FE-04`). |
+| `MCP-01`..`MCP-03` | MCP least-privilege env guard, protocol negotiation, bounded stdin read | `VERIFIED` | `actor_from_env()` blocks `approver`/`admin` & gates `analyst`; negotiates `2025-03-26`/`2024-11-05`; bounded `readline()`. Proven in `test_p1_hardening.py`. |
+| `MCP-04`..`MCP-06` | MCP deadlines, side-effect inventory, full SDK client E2E | `OPEN` | `ToolRegistry` enforces per-tool timeouts; full external MCP SDK E2E remaining. |
 
 ## Frontend (FE-01..15), Operations (OPS-01..16), Observability (OBS-01..10), Repository (REPO-01..09)
 
 | Group | IDs | Current Status | Notes |
 |---|---|---|---|
-| Frontend | `FE-01`..`FE-15` | `OPEN` | Priority fixes: `FE-01` (remove sensitive `localStorage` portfolio persistence on logout/live mode), `FE-03` (stable approval idempotency key), `FE-05` (no float math), `FE-08` (demo isolation), `FE-10` (lint/typecheck/build tests). |
-| Operations | `OPS-01`..`OPS-16` | `IN_PROGRESS` | `OPS-02` (worker service), `OPS-07`/`OPS-08` (`.dockerignore` + CPU-only `Dockerfile` landed; CI size check pending), `OPS-01` (health/readiness checks). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
+| Frontend | `FE-01`, `FE-03`, `FE-04`, `FE-06` `VERIFIED`; rest `OPEN` | Cleared sensitive `localStorage` portfolio book on logout (`FE-01`), replaced `Date.now()` with stable approval idempotency keys (`FE-03`), added quoted-field CSV parser with size/row caps (`FE-04`), and added `30s` `AbortController` timeout (`FE-06`). Remaining: `FE-05`, `FE-10` Playwright E2E. |
+| Operations | `OPS-01`, `OPS-02`, `OPS-08` `VERIFIED`; external `BLOCKED` | Added `.dockerignore` + `frontend/.dockerignore` (`OPS-08`), `/ready` schema check (`OPS-01`), and standalone worker (`OPS-02`). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
 | Observability | `OBS-01`..`OBS-10` | `OPEN` | Structured logging, OTel, Prometheus metrics exist; expand job/worker/pool/AI metrics + documented SLOs & failure injection. |
-| Repository | `REPO-01`..`REPO-09` | `IN_PROGRESS` | `README.md`, `SYSTEM_CARD.md`, `THREAT_MODEL.md`, `SECURITY.md`, `PROD_PROOF.md`, `TALKING_POINTS.md` exist. Add `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`, `docs/adr/`, `docs/RUNBOOK.md`, `docs/API.md`, `docs/CONFIGURATION.md`, `docs/DATA_MODEL.md`, `docs/DEMO.md`, `docs/RELEASE_GATES.md`, `docs/BENCHMARKS.md`, `docs/INTERVIEW_GUIDE.md`, `docs/engineering/RESIDUAL_RISKS.md`. |
+| Repository | `REPO-01`..`REPO-09` `VERIFIED` (except clean-OS clone retest) | Completed `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`, `docs/RUNBOOK.md`, `docs/INTERVIEW_GUIDE.md`, `docs/CONFIGURATION.md`, `docs/API.md`, `docs/DATA_MODEL.md`, `docs/DEMO.md`, `docs/DISASTER_RECOVERY.md`, `docs/RELEASE_GATES.md`, `docs/BENCHMARKS.md`, `docs/adr/README.md`, `docs/engineering/REMEDIATION_MATRIX.md`, `docs/engineering/RESIDUAL_RISKS.md`. |

@@ -1,0 +1,12 @@
+# Architecture Decision Records (ADRs)
+
+Concise records explaining the real engineering choices and trade-offs made in VERIDICT.
+
+1. **ADR-001 — Modular monolith + standalone worker** (vs microservices/Kafka/K8s): Keeps transactional consistency across investigations, approvals, outbox, and audit within one PostgreSQL database while separating long-running job execution into `services/worker/main.py`. Trade-off: lower horizontal peak throughput than Kafka.
+2. **ADR-002 — PostgreSQL durable jobs with `FOR UPDATE SKIP LOCKED` + monotonic fencing** (vs Redis/Celery): Survives worker crashes and prevents zombie writes via SQL CAS (`WHERE fencing_token = %s`). Reclaims expired leases with capped backoff and `REQUIRES_RECOVERY` dead-lettering.
+3. **ADR-003 — Fail-closed PostgreSQL RLS without spoofable bypass GUCs**: Policies check only `app.tenant_id` (transaction-local `is_local=true`). Cross-tenant worker claim/reclaim uses narrow `SECURITY DEFINER` SQL functions owned by the migration role rather than a spoofable `app.rls_bypass` setting.
+4. **ADR-004 — Hybrid RAG (pgvector cosine + stopword-filtered FTS + RRF + cross-encoder)**: Combines exact ticker/term recall with semantic matching and calibrated reranking (`-9.0`) inside existing PostgreSQL (`pgvector`), avoiding a separate vector DB.
+5. **ADR-005 — Deterministic `Decimal` finance outside the LLM**: The LLM receives only sanitized text and `<untrusted_evidence>` passages — never portfolio holdings, prices, or approval rights. Python `Decimal` (`ROUND_HALF_EVEN`) owns all exposure math.
+6. **ADR-006 — Human-only approval gate & dual-control policies**: Neither the LLM nor policy engine can emit `APPROVED`. `save_approval_bundle()` locks `investigations FOR UPDATE`, enforces `ALLOWED_TRANSITIONS`, `expected_version`, and maker/checker separation. Policy changes enforce `approved_by <> proposed_by`.
+7. **ADR-007 — Local SHA-256 audit chain + required external anchoring**: Local triggers and row-locked chaining stop accidental mutation and non-privileged tampering, but cannot stop a DB superuser from rewriting history. External KMS + independent Object Lock WORM anchoring is explicitly tracked as `BLOCKED` until credentials are provisioned.
+8. **ADR-008 — Gateway-only LLM access with explicit fallback labeling**: All model traffic passes through `packages/core/llm.py` (circuit breaker, rate limiter, size caps, audit hook). Cassette mode is forbidden in `production`.

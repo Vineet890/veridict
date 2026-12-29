@@ -72,6 +72,9 @@ class Settings(BaseModel):
     retrieval_candidates: int = Field(default=20, ge=1, le=50)
     rerank_pool_size: int = Field(default=20, ge=1, le=50)
     retrieval_top_k: int = Field(default=3, ge=1, le=10)
+    scout_top_k: int = Field(default=3, ge=1, le=10)
+    embedding_model_revision: str = "main"
+    reranker_model_revision: str = "main"
     # Empirically calibrated on real SEC 10-K Item 1A chunks with
     # cross-encoder/ms-marco-MiniLM-L-6-v2 (real matches scored -1.4..-8.6;
     # unrelated passages like API-key rotation scored <= -9.4).

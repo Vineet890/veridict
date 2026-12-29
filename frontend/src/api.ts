@@ -234,16 +234,31 @@ export class ApiClient {
     if (this.csrfToken && init.method && init.method !== "GET") {
       headers["X-CSRF-Token"] = this.csrfToken;
     }
-    const resp = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      credentials: "include",
-      headers,
-    });
-    const body = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      throw new Error(body.detail || `Request failed (${resp.status})`);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30_000);
+    if (init.signal) {
+      init.signal.addEventListener("abort", () => controller.abort(), { once: true });
     }
-    return body as T;
+    try {
+      const resp = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        signal: controller.signal,
+        credentials: "include",
+        headers,
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(body.detail || `Request failed (${resp.status})`);
+      }
+      return body as T;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw new Error("Request timed out after 30s; please retry.");
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
   private demoFallback<T>(path: string, init: RequestInit): T {
@@ -443,8 +458,19 @@ export class ApiClient {
     );
   }
 
-  logout() {
-    return this.request<{ status: string }>("/auth/logout", { method: "POST" });
+  async logout() {
+    try {
+      return await this.request<{ status: string }>("/auth/logout", { method: "POST" });
+    } finally {
+      // FE-01: Clear sensitive locally saved portfolio state on logout / account switch.
+      try {
+        localStorage.removeItem("veridict-saved-portfolios-v1");
+      } catch {
+        /* storage disabled */
+      }
+      this.bearerToken = null;
+      this.csrfToken = null;
+    }
   }
 
   listInvestigations() {
