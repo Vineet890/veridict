@@ -77,6 +77,43 @@ REDIS_CACHE_HITS = Counter(
 REDIS_CACHE_MISSES = Counter(
     "redis_cache_misses_total", "Redis cache misses", ["surface"]
 )
+# OBS-03 / OBS-04: Low-cardinality operational & AI metrics.
+JOBS_TOTAL = Counter(
+    "veridict_jobs_total", "Durable job transitions", ["status"]
+)
+SSE_ACTIVE_CONNECTIONS = Gauge(
+    "veridict_sse_active_connections", "Active SSE notification streams"
+)
+AI_ABSTAIN_REASON_TOTAL = Counter(
+    "veridict_ai_abstain_reason_total", "Investigations by abstention/assessment reason", ["reason"]
+)
+AUDIT_CHAIN_VALID = Gauge(
+    "veridict_audit_chain_valid", "Last observed audit chain integrity (1=valid, 0=invalid)"
+)
+
+
+def observe_job(status: str) -> None:
+    if metrics_enabled():
+        JOBS_TOTAL.labels(status).inc()
+
+
+def observe_ai_reason(reason: str) -> None:
+    if metrics_enabled():
+        AI_ABSTAIN_REASON_TOTAL.labels(reason).inc()
+
+
+def observe_audit_valid(valid: bool) -> None:
+    if metrics_enabled():
+        AUDIT_CHAIN_VALID.set(1.0 if valid else 0.0)
+
+
+def observe_sse_delta(delta: int) -> None:
+    if not metrics_enabled():
+        return
+    if delta > 0:
+        SSE_ACTIVE_CONNECTIONS.inc(delta)
+    elif delta < 0:
+        SSE_ACTIVE_CONNECTIONS.dec(abs(delta))
 
 
 def observe_request(method: str, handler: str, status: int,

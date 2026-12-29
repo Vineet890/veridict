@@ -389,6 +389,25 @@ class InvestigationService:
             "fallback_used": report.fallback_used,
             "fallback_reason": report.fallback_reason,
         }
+        # AI-06: Explicit structured abstention reason code on every record.
+        flags_set = set(report.policy_flags)
+        if report.drop_fraction is not None:
+            abstain_reason_code = "assessed"
+        elif "INJECTION_SUSPECTED" in flags_set:
+            abstain_reason_code = "injection_suspected"
+        elif "RETRIEVAL_FAILED" in flags_set:
+            abstain_reason_code = "retrieval_failed"
+        elif "ENTITY_UNRESOLVED" in flags_set:
+            abstain_reason_code = "entity_unresolved"
+        elif "INVALID_CITATIONS" in flags_set:
+            abstain_reason_code = "invalid_citations"
+        elif "no-evidence" in (report.severity_source or ""):
+            abstain_reason_code = "no_evidence"
+        elif report.fallback_used:
+            abstain_reason_code = "rate_limit_or_circuit_breaker"
+        else:
+            abstain_reason_code = "model_abstain"
+
         # P0-12: Immutable execution manifest enables exact offline replay with ALL policy inputs.
         execution_manifest: dict[str, Any] = {
             "manifest_version": "1.0",
@@ -405,6 +424,7 @@ class InvestigationService:
             "resolution_status": report.resolution_status,
             "drop_fraction": report.drop_fraction,
             "model_abstained": report.drop_fraction is None,
+            "abstain_reason_code": abstain_reason_code,
             "fallback_used": report.fallback_used,
             "fallback_reason": report.fallback_reason,
             "policy_flags": list(report.policy_flags),
@@ -421,6 +441,7 @@ class InvestigationService:
             "idempotency_key": dedupe_key,
             "request_fingerprint": request_fingerprint,
             "version": 1,
+            "abstain_reason_code": abstain_reason_code,
             "event_id": stored_event.event_id,
             "headline": stored_event.headline,
             "execution_manifest": execution_manifest,
@@ -652,7 +673,12 @@ class InvestigationService:
         }
 
     def list_investigations(
-        self, actor: Actor, *, offset: int = 0, limit: int = 50
+        self,
+        actor: Actor,
+        *,
+        offset: int = 0,
+        limit: int = 50,
+        before_cursor: tuple[datetime, str] | None = None,
     ) -> list[dict[str, Any]]:
         require_role(actor, Role.VIEWER)
         bounded = max(1, min(limit, 100))
@@ -664,6 +690,7 @@ class InvestigationService:
                 owner_id=owner_scope,
                 offset=offset,
                 limit=bounded,
+                before_cursor=before_cursor,
             )
         with self._lock:
             items = [

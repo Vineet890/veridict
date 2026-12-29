@@ -53,18 +53,27 @@ def round_pct(value: Decimal) -> Decimal:
     return value.quantize(PCT_QUANT, rounding=ROUND_HALF_EVEN)
 
 
+MAX_QUANTITY = Decimal("1000000000")
+MAX_UNIT_PRICE = Decimal("1000000000")
+MAX_DECIMAL_PLACES = 6
+
+
 class Position(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ticker: str = Field(min_length=1, max_length=24)
-    quantity: Decimal = Field(gt=Decimal("0"))
-    unit_price: Decimal = Field(gt=Decimal("0"))
+    quantity: Decimal = Field(gt=Decimal("0"), le=MAX_QUANTITY)
+    unit_price: Decimal = Field(gt=Decimal("0"), le=MAX_UNIT_PRICE)
     currency: str = Field(default="USD", min_length=3, max_length=3)
 
     @field_validator("quantity", "unit_price", mode="before")
     @classmethod
     def coerce_decimal(cls, value: Any) -> Decimal:
-        return _to_decimal(value)
+        dec = _to_decimal(value)
+        exp = dec.as_tuple().exponent
+        if isinstance(exp, int) and exp < -MAX_DECIMAL_PLACES:
+            raise ValueError(f"decimal precision cannot exceed {MAX_DECIMAL_PLACES} decimal places")
+        return dec
 
     @property
     def market_value(self) -> Decimal:

@@ -9,7 +9,9 @@ one store read per token per TTL window.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import os
 import threading
 import time
 
@@ -40,6 +42,7 @@ class ActorRateLimitMiddleware:
         window_seconds: float = 60.0,
         max_buckets: int = 4096,
         actor_cache_ttl: float = 60.0,
+        use_redis: bool | None = None,
     ) -> None:
         self.app = app
         self._capacity = float(rpm)
@@ -47,6 +50,12 @@ class ActorRateLimitMiddleware:
         self._window = window_seconds
         self._max_buckets = max_buckets
         self._cache_ttl = actor_cache_ttl
+        self._use_redis = (
+            use_redis
+            if use_redis is not None
+            else os.getenv("VERIDICT_REDIS_RATE_LIMIT", "false").strip().lower()
+            in {"1", "true", "yes", "on"}
+        )
         self._buckets: dict[str, _Bucket] = {}
         self._actor_cache: dict[str, tuple[str | None, float]] = {}
         self._lock = threading.Lock()
@@ -105,10 +114,34 @@ class ActorRateLimitMiddleware:
 
         token = self._extract_token(scope)
         if token is not None:
-            actor_id = self._actor_id(scope, token)
+            # BE-03: Offload synchronous session lookup so async middleware never blocks the event loop.
+            actor_id = await asyncio.to_thread(self._actor_id, scope, token)
             key = f"actor:{actor_id}" if actor_id else f"token:{hashlib.sha256(token.encode()).hexdigest()[:16]}"
         else:
             key = f"ip:{self._client_ip(scope)}"
+
+        # SEC-01: Distributed Redis atomic counter when enabled and reachable;
+        # falls back cleanly to bounded in-memory token bucket on outage.
+        if self._use_redis:
+            from packages.db.redis_cache import cache
+
+            rkey = cache.cache_key("rl", key)
+            res = await asyncio.to_thread(
+                cache.incr_with_ttl, rkey, max(1, int(self._window))
+            )
+            if res is not None:
+                count, ttl_left = res
+                if count > int(self._capacity):
+                    METRICS.inc("rate_limit.actor.denied")
+                    response = JSONResponse(
+                        status_code=429,
+                        content={"detail": "Rate limit exceeded; retry shortly"},
+                        headers={"Retry-After": str(ttl_left)},
+                    )
+                    await response(scope, receive, send)
+                    return
+                await self.app(scope, receive, send)
+                return
 
         now = time.monotonic()
         retry_after = 0.0

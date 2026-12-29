@@ -850,26 +850,155 @@ class PostgresControlPlaneStore:
         owner_id: str | None = None,
         offset: int = 0,
         limit: int = 50,
+        before_cursor: tuple[datetime, str] | None = None,
     ) -> list[dict[str, Any]]:
         bounded = max(1, min(limit, 100))
         with pooled_connection(tenant_id=tenant_id) as conn:
             with conn.cursor() as cur:
-                if tenant_id is None:
+                if before_cursor is not None and tenant_id is not None:
+                    cur_ts, cur_id = before_cursor
+                    if owner_id is not None:
+                        cur.execute(
+                            """
+                            SELECT state_json FROM investigations
+                            WHERE tenant_id = %s AND owner_id = %s
+                              AND (created_at, investigation_id) < (%s, %s)
+                            ORDER BY created_at DESC, investigation_id DESC
+                            LIMIT %s
+                            """,
+                            (tenant_id, owner_id, cur_ts, cur_id, bounded),
+                        )
+                    else:
+                        cur.execute(
+                            """
+                            SELECT state_json FROM investigations
+                            WHERE tenant_id = %s
+                              AND (created_at, investigation_id) < (%s, %s)
+                            ORDER BY created_at DESC, investigation_id DESC
+                            LIMIT %s
+                            """,
+                            (tenant_id, cur_ts, cur_id, bounded),
+                        )
+                elif tenant_id is None:
                     cur.execute(
-                        "SELECT state_json FROM investigations ORDER BY created_at DESC OFFSET %s LIMIT %s",
+                        "SELECT state_json FROM investigations ORDER BY created_at DESC, investigation_id DESC OFFSET %s LIMIT %s",
                         (max(0, offset), bounded),
                     )
                 elif owner_id is not None:
                     cur.execute(
-                        "SELECT state_json FROM investigations WHERE tenant_id = %s AND owner_id = %s ORDER BY created_at DESC OFFSET %s LIMIT %s",
+                        "SELECT state_json FROM investigations WHERE tenant_id = %s AND owner_id = %s ORDER BY created_at DESC, investigation_id DESC OFFSET %s LIMIT %s",
                         (tenant_id, owner_id, max(0, offset), bounded),
                     )
                 else:
                     cur.execute(
-                        "SELECT state_json FROM investigations WHERE tenant_id = %s ORDER BY created_at DESC OFFSET %s LIMIT %s",
+                        "SELECT state_json FROM investigations WHERE tenant_id = %s ORDER BY created_at DESC, investigation_id DESC OFFSET %s LIMIT %s",
                         (tenant_id, max(0, offset), bounded),
                     )
                 return [dict(r[0]) for r in cur.fetchall()]
+
+    def drain_outbox_events(self, *, tenant_id: str, limit: int = 50) -> int:
+        """BE-13: Publish pending tenant outbox events into notification_events with idempotent dedupe_key."""
+        from packages.db import notifications as notif
+
+        bounded = max(1, min(limit, 200))
+        published = 0
+        with pooled_connection(tenant_id=tenant_id) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT outbox_id, event_type, dedupe_key, payload_json
+                    FROM outbox_events
+                    WHERE tenant_id = %s AND status = 'PENDING'
+                      AND (next_retry_at IS NULL OR next_retry_at <= now())
+                    ORDER BY created_at ASC
+                    LIMIT %s
+                    """,
+                    (tenant_id, bounded),
+                )
+                rows = cur.fetchall()
+        for outbox_id, event_type, dedupe_key, payload in rows:
+            data = dict(payload or {})
+            try:
+                notif.emit_notification(
+                    tenant_id=tenant_id,
+                    actor_id=data.get("actor_id"),
+                    event_type=event_type,
+                    severity="info",
+                    title=f"Approval {data.get('decision', '')} recorded".strip(),
+                    data=data,
+                    dedupe_key=dedupe_key,
+                )
+                with pooled_connection(tenant_id=tenant_id) as upd_conn:
+                    with upd_conn:
+                        with upd_conn.cursor() as cur:
+                            cur.execute(
+                                "UPDATE outbox_events SET status='PUBLISHED', published_at=now(), attempts=attempts+1 WHERE outbox_id=%s",
+                                (outbox_id,),
+                            )
+                published += 1
+            except Exception as exc:  # noqa: BLE001 -- per-row retry isolation
+                with pooled_connection(tenant_id=tenant_id) as upd_conn:
+                    with upd_conn:
+                        with upd_conn.cursor() as cur:
+                            cur.execute(
+                                """
+                                UPDATE outbox_events
+                                SET attempts = attempts + 1,
+                                    last_error = %s,
+                                    status = CASE WHEN attempts + 1 >= 5 THEN 'FAILED' ELSE 'PENDING' END,
+                                    next_retry_at = now() + interval '30 seconds'
+                                WHERE outbox_id = %s
+                                """,
+                                (type(exc).__name__, outbox_id),
+                            )
+        return published
+
+    # --- SEC-02: Durable UTC-window tenant quotas ---
+
+    def consume_daily_investigation_quota(
+        self,
+        *,
+        tenant_id: str,
+        limit: int,
+    ) -> bool:
+        """Atomically consume 1 UTC-day investigation quota slot under RLS. Returns False if exhausted."""
+        with pooled_connection(tenant_id=tenant_id) as conn:
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO tenant_quota_usage (tenant_id, utc_day, investigations_used)
+                        VALUES (%s, (now() AT TIME ZONE 'UTC')::date, 0)
+                        ON CONFLICT (tenant_id, utc_day) DO NOTHING
+                        """,
+                        (tenant_id,),
+                    )
+                    cur.execute(
+                        """
+                        UPDATE tenant_quota_usage
+                        SET investigations_used = investigations_used + 1,
+                            updated_at = now()
+                        WHERE tenant_id = %s
+                          AND utc_day = (now() AT TIME ZONE 'UTC')::date
+                          AND investigations_used < %s
+                        RETURNING investigations_used
+                        """,
+                        (tenant_id, max(1, int(limit))),
+                    )
+                    return cur.fetchone() is not None
+
+    # --- FIN-10: Retention & cleanup helper ---
+
+    def prune_expired_idempotency_keys(self, *, tenant_id: str) -> int:
+        """Delete expired request-idempotency rows for a tenant (never touches audit tables)."""
+        with pooled_connection(tenant_id=tenant_id) as conn:
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "DELETE FROM idempotency_keys WHERE tenant_id = %s AND expires_at < now()",
+                        (tenant_id,),
+                    )
+                    return int(cur.rowcount or 0)
 
     def append_note(
         self,

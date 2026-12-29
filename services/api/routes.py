@@ -320,12 +320,33 @@ def list_investigations(
     request: Request,
     offset: int = Query(default=0, ge=0, le=10000),
     limit: int = Query(default=50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=256),
     actor: Actor = Depends(get_current_actor),
 ) -> dict:
+    from packages.core.pagination import decode_cursor, encode_cursor
+
     service = _get_service(request)
     try:
-        items = service.list_investigations(actor, offset=offset, limit=limit)
-        return {"items": items, "count": len(items), "disclaimer": DEMO_DISCLAIMER}
+        before_cursor = decode_cursor(cursor) if cursor else None
+        items = service.list_investigations(
+            actor,
+            offset=offset,
+            limit=limit,
+            before_cursor=before_cursor,
+        )
+        next_cursor = (
+            encode_cursor(items[-1]["created_at"], items[-1]["investigation_id"])
+            if len(items) == limit and items[-1].get("created_at") and items[-1].get("investigation_id")
+            else None
+        )
+        return {
+            "items": items,
+            "count": len(items),
+            "next_cursor": next_cursor,
+            "disclaimer": DEMO_DISCLAIMER,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
@@ -515,6 +536,38 @@ def list_audit_events(
             "items": [r.model_dump(mode="json") for r in records],
             "count": len(records),
         }
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+
+@router.get("/audit/events/tenant")
+def list_tenant_audit_events(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=100),
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    """SEC-09: Tenant-scoped audit metadata view (excludes cross-tenant records and raw payloads)."""
+    service = _get_service(request)
+    try:
+        require_role(actor, Role.APPROVER)
+        visible_ids = {
+            r["investigation_id"] for r in service.list_investigations(actor, limit=100)
+        }
+        records = service.audit_log.list_records(offset=0, limit=500)
+        scoped = [
+            {
+                "sequence_number": r.sequence,
+                "event_id": r.event_id,
+                "occurred_at": r.occurred_at.isoformat() if hasattr(r.occurred_at, "isoformat") else str(r.occurred_at),
+                "event_type": r.event_type,
+                "actor_id": r.actor_id,
+                "investigation_id": r.investigation_id,
+                "event_hash": r.record_hash,
+            }
+            for r in records
+            if r.investigation_id in visible_ids
+        ][:limit]
+        return {"tenant_id": actor.tenant_id, "items": scoped, "count": len(scoped)}
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 

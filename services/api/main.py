@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import os
 
 from dotenv import load_dotenv
@@ -42,6 +43,20 @@ def create_app(
     _otel.setup_tracing(cfg.env)
     use_postgres = cfg.env != "test" and bool(os.getenv("DATABASE_URL"))
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            # BE-04: Graceful shutdown for executor and bounded DB pool.
+            try:
+                resolved_service.jobs.shutdown()
+            finally:
+                if use_postgres:
+                    from packages.db.connection import close_pool
+
+                    close_pool()
+
     app = FastAPI(
         title="VERIDICT API",
         description="Evidence-first Financial Risk Control Plane (decision-support demo)",
@@ -49,6 +64,7 @@ def create_app(
         docs_url=None if is_prod else "/docs",
         redoc_url=None if is_prod else "/redoc",
         openapi_url=None if is_prod else "/openapi.json",
+        lifespan=lifespan,
     )
 
     if investigation_service is not None:
