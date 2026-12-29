@@ -19,6 +19,7 @@ import {
   isSafeHttpUrl,
 } from "@/api";
 import { FlagBadge, OutcomeBadge } from "@/components/OutcomeBadge";
+import { formatDecimalMoney } from "@/lib/money";
 import {
   SEVERITY_META,
   SeverityChip,
@@ -409,12 +410,20 @@ export function InvestigationsView({
                         <OutcomeBadge outcome={item.outcome} />
                       </td>
                       <td className="num">
-                        <div className="font-medium text-foreground">
-                          ${item.expected_loss}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {item.loss_pct_of_portfolio}%
-                        </div>
+                        {item.model_abstained || item.drop_fraction === null ? (
+                          <div className="text-[12px] font-medium text-muted-foreground">
+                            Unassessed
+                          </div>
+                        ) : (
+                          <>
+                            <div className="font-medium text-foreground">
+                              {formatDecimalMoney(item.expected_loss)}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {item.loss_pct_of_portfolio}%
+                            </div>
+                          </>
+                        )}
                       </td>
                       <td className="num whitespace-nowrap text-[12px] text-muted-foreground">
                         {item.created_at.slice(0, 10)}

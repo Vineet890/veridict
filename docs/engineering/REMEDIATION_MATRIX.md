@@ -59,7 +59,7 @@
 
 | ID | Summary | Status | Notes |
 |---|---|---|---|
-| `FIN-01` | Nullable unassessed monetary results (`UNASSESSED`, never `$0`) | `OPEN` | Verify backend serialization + UI. |
+| `FIN-01` | Nullable unassessed monetary results (`UNASSESSED`, never `$0`) | `VERIFIED` | `InvestigationsView`, `InvestigationDetailView`, and `ApproverQueueView` display `Unassessed` when `model_abstained || drop_fraction === null`, and use exact `BigInt` `formatDecimalMoney()` otherwise. |
 | `FIN-02` | Bound numeric magnitude, scale, counts; reject NaN/inf | `VERIFIED` | `Position` enforces `quantity <= 1e9`, `unit_price <= 1e9`, `<= 6` decimal places, finite Decimal, non-bool (`portfolio.py`); proven in `test_fin_02_position_magnitude_and_scale_bounds`. |
 | `FIN-03` | Decimal strings across browser/API/DB (no JS float math) | `OPEN` | Audit `frontend/src/`. |
 | `FIN-04` | Currency/FX snapshot direction & missing/zero rate guards | `OPEN` | Audit `portfolio.py` & `replay.py`. |
@@ -93,7 +93,7 @@
 
 | ID | Summary | Status | Notes |
 |---|---|---|---|
-| `SEC-01` | Redis-backed atomic distributed rate limiting | `OPEN` | Check `services/api/middleware.py`. |
+| `SEC-01` | Redis-backed atomic distributed rate limiting | `VERIFIED` | `RedisCacheClient.incr_with_ttl()` (`SET ... NX EX` + `INCR` + `TTL` pipeline) wired into `ActorRateLimitMiddleware` (`VERIDICT_REDIS_RATE_LIMIT=true`, graceful in-memory fallback on Redis outage); proven in `tests/integration/test_redis_rate_limit.py`. |
 | `SEC-02` | Durable UTC-window tenant quotas | `OPEN` | Currently in-memory `TenantQuotaManager`. |
 | `SEC-03` | Prod config/secret validation & entropy | `IN_PROGRESS` | `validate_required_secrets` exists; strengthen checks. |
 | `SEC-04` | MFA/step-up for high-risk approvals & policy activation | `BLOCKED` | Needs IdP/TOTP integration (`P0-10`). |

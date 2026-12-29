@@ -152,6 +152,22 @@ class RedisCacheClient:
         except Exception:  # noqa: BLE001
             pass
 
+    def incr_with_ttl(self, key: str, ttl_seconds: int) -> tuple[int, int] | None:
+        """SEC-01: Atomically initialize TTL (NX) and increment counter; returns (count, ttl_left) or None on outage."""
+        try:
+            c = self._conn()
+            if c is None:
+                return None
+            ttl = max(1, int(ttl_seconds))
+            pipe = c.pipeline()
+            pipe.set(key, 0, ex=ttl, nx=True)
+            pipe.incr(key)
+            pipe.ttl(key)
+            _created, count, left = pipe.execute()
+            return int(count), max(1, int(left if left and left > 0 else ttl))
+        except Exception:  # noqa: BLE001 -- fail-open boundary for rate-limit fallback
+            return None
+
 
 # Module-level default client used by packages.db.notifications.
 cache = RedisCacheClient()

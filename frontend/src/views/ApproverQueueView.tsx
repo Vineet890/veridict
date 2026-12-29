@@ -3,6 +3,7 @@ import { CheckSquare, Lock, Square } from "lucide-react";
 
 import type { Actor, InvestigationRecord } from "@/api";
 import { OutcomeBadge } from "@/components/OutcomeBadge";
+import { formatDecimalMoney } from "@/lib/money";
 import { ReasonModal } from "@/components/ReasonModal";
 import { SeverityChip, deriveSeverity } from "@/components/SeverityBar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -268,7 +269,11 @@ export function ApproverQueueView({
                           <OutcomeBadge outcome={inv.outcome} />
                         </td>
                         <td className="num font-medium text-foreground">
-                          ${inv.expected_loss}
+                          {inv.model_abstained || inv.drop_fraction === null ? (
+                            <span className="text-[12px] text-muted-foreground">Unassessed</span>
+                          ) : (
+                            formatDecimalMoney(inv.expected_loss)
+                          )}
                         </td>
                         <td className="text-right">
                           <div className="inline-flex items-center gap-2">
