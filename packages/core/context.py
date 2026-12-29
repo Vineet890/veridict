@@ -77,6 +77,54 @@ def validate_evidence_refs(
     return sorted({ref for ref in evidence_refs if ref not in allowed_evidence_ids})
 
 
+_GROUNDING_STOPWORDS = frozenset({
+    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+    "has", "have", "had", "not", "but", "into", "over", "after", "may", "can",
+    "could", "would", "should", "will", "its", "their", "such", "more", "than",
+    "been", "being", "also", "other", "risk", "company", "impact", "event",
+})
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {
+        tok
+        for tok in re.findall(r"[a-z0-9]{3,}", text.lower())
+        if tok not in _GROUNDING_STOPWORDS
+    }
+
+
+def verify_claim_grounding(
+    claim_text: str,
+    cited_texts: list[str],
+    *,
+    min_overlap: float = 0.25,
+) -> dict[str, object]:
+    """AI-04: Deterministic lexical grounding check beyond citation-ID allowlists.
+
+    Flags rationales whose substantive terms do not appear in the cited passages.
+    NOTE: Lexical overlap is a conservative baseline, not semantic entailment.
+    """
+    claim_tokens = _content_tokens(claim_text)
+    if not claim_tokens:
+        return {"grounded": False, "overlap_ratio": 0.0, "unmatched_terms": []}
+    if not cited_texts:
+        return {
+            "grounded": False,
+            "overlap_ratio": 0.0,
+            "unmatched_terms": sorted(claim_tokens)[:12],
+        }
+    evidence_tokens: set[str] = set()
+    for text in cited_texts:
+        evidence_tokens.update(_content_tokens(text))
+    matched = claim_tokens & evidence_tokens
+    ratio = round(len(matched) / len(claim_tokens), 4)
+    return {
+        "grounded": ratio >= min_overlap,
+        "overlap_ratio": ratio,
+        "unmatched_terms": sorted(claim_tokens - evidence_tokens)[:12],
+    }
+
+
 def should_abstain(hits: list[dict], min_score: float = 0.0) -> bool:
     """Provisional gate. 0 logit = 50% under sigmoid, but ms-marco-MiniLM was
     trained on web passages rather than SEC filings, so this boundary is NOT

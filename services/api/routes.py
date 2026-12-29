@@ -320,12 +320,33 @@ def list_investigations(
     request: Request,
     offset: int = Query(default=0, ge=0, le=10000),
     limit: int = Query(default=50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=256),
     actor: Actor = Depends(get_current_actor),
 ) -> dict:
+    from packages.core.pagination import decode_cursor, encode_cursor
+
     service = _get_service(request)
     try:
-        items = service.list_investigations(actor, offset=offset, limit=limit)
-        return {"items": items, "count": len(items), "disclaimer": DEMO_DISCLAIMER}
+        before_cursor = decode_cursor(cursor) if cursor else None
+        items = service.list_investigations(
+            actor,
+            offset=offset,
+            limit=limit,
+            before_cursor=before_cursor,
+        )
+        next_cursor = (
+            encode_cursor(items[-1]["created_at"], items[-1]["investigation_id"])
+            if len(items) == limit and items[-1].get("created_at") and items[-1].get("investigation_id")
+            else None
+        )
+        return {
+            "items": items,
+            "count": len(items),
+            "next_cursor": next_cursor,
+            "disclaimer": DEMO_DISCLAIMER,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
