@@ -434,11 +434,31 @@ class LocalMfaManager:
         user_id: str,
         session_token_hash: str | None,
         *,
+        role: str | None = None,
+        require_for_privileged: bool | None = None,
         max_age_seconds: int = 300,
     ) -> None:
-        """If the user has MFA enabled, require fresh MFA verification on the session."""
+        """Enforce recent MFA verification on privileged operations.
+
+        When `require_for_privileged` (or env `VERIDICT_REQUIRE_PRIVILEGED_MFA=true`)
+        is active and `role` is `approver`/`admin`, unenrolled users are DENIED
+        until they enroll and verify MFA (initial login remains allowed for enrollment).
+        """
+        import os
+
+        enforce_priv = require_for_privileged
+        if enforce_priv is None:
+            enforce_priv = os.getenv("VERIDICT_REQUIRE_PRIVILEGED_MFA", "false").strip().lower() in {
+                "1", "true", "yes", "on",
+            }
+        is_privileged = (role or "").lower() in {"approver", "admin"}
+
         st = self.status(user_id)
         if not st.get("enabled"):
+            if enforce_priv and is_privileged:
+                raise IdentityError(
+                    "MFA enrollment and recent verification required for privileged actions"
+                )
             return
         if not session_token_hash:
             raise IdentityError("Recent MFA step-up authentication required")

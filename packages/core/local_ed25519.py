@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import stat
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -48,17 +49,19 @@ class LocalFileEd25519Provider:
         self.key_dir = Path(key_dir)
         self.key_dir.mkdir(parents=True, exist_ok=True)
         self.manifest_path = self.key_dir / "keyring.json"
-        if not self.manifest_path.exists():
-            self._manifest: dict[str, Any] = {"active_key_id": None, "keys": {}}
-            self.rotate_key(initial_key_id)
-        else:
-            self._manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self._lock = threading.Lock()
+        with self._lock:
+            if not self.manifest_path.exists():
+                self._manifest: dict[str, Any] = {"active_key_id": None, "keys": {}}
+                self._rotate_key_unlocked(initial_key_id)
+            else:
+                self._manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
 
     def _save_manifest(self) -> None:
-        tmp = self.manifest_path.with_suffix(".json.tmp")
+        tmp = self.manifest_path.with_name(f"keyring.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(self._manifest, indent=2, sort_keys=True), encoding="utf-8")
         _restrict_file_mode(tmp)
-        tmp.replace(self.manifest_path)
+        os.replace(tmp, self.manifest_path)
 
     @property
     def active_key_id(self) -> str:
@@ -74,6 +77,10 @@ class LocalFileEd25519Provider:
         return self.key_dir / f"{safe}.ed25519.key"
 
     def rotate_key(self, new_key_id: str) -> dict[str, Any]:
+        with self._lock:
+            return self._rotate_key_unlocked(new_key_id)
+
+    def _rotate_key_unlocked(self, new_key_id: str) -> dict[str, Any]:
         if new_key_id in self._manifest["keys"]:
             raise ValueError(f"Key ID {new_key_id!r} already exists")
         old_id = self._manifest.get("active_key_id")

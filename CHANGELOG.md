@@ -31,6 +31,14 @@ All notable changes to VERIDICT are documented in this file. Versioning follows 
 - Repository hygiene files: `.editorconfig`, `.gitattributes`, `CONTRIBUTING.md`, `CHANGELOG.md`.
 
 ### Fixed
+- Final release acceptance fixes (`final.md`):
+  - **Continuous frontend job recovery (`FE-02`)**: added `frontend/src/lib/jobRecovery.ts` (`activeJobStorageKey`, bounded exponential backoff `pollDurableJob`, preserves ID on transient network blips/foreground pause, aborts cleanly on unmount/logout/account switch; `5/5` Node tests) wired into `frontend/src/App.tsx`.
+  - **Privileged MFA policy enforcement (`P0-10`/`SEC-04`)**: `VERIDICT_REQUIRE_PRIVILEGED_MFA=true` now blocks **unenrolled** `approver`/`admin` users on approvals, policy creation/approval, checkpoint signing, and key rotation (`401`) while keeping login/enrollment accessible; added `POST /audit/keys/rotate`.
+  - **Audit checkpoint correctness (`P0-07`)**: `POST /audit/checkpoints/sign` refuses invalid chains (`409 Conflict`), `LocalFileEd25519Provider` uses thread/PID-safe atomic manifest replacement, and `scripts/checkpoint_tool.py` rejects empty JSONL files, out-of-order sequences, conflicting duplicate sequences, and missing trusted anchors.
+  - **Full DB backup & restore drill (`OPS-03`/`OPS-11`)**: `scripts/verify_full_restore_drill.py` verified full schema+data (`8,585,955` B), encryption, wrong-key/corruption rejection, restore into disposable DB (`1,739 ms`), 10/10 exact table counts, 15 RLS tables, audit head parity, and fail-closed `veridict_runtime` (`SAME_MACHINE_LOCAL_ONLY`).
+  - **Real Playwright Chromium E2E (`tests/e2e/test_browser_e2e.py`)**: installed Chromium 161 and verified landing, offline demo nav, desktop/mobile overflow, reduced motion, and in-browser live login -> capabilities -> MFA enroll -> logout -> `401` revoked.
+  - **Detailed retrieval diagnostics (`scripts/ablate_retrieval.py`)**: measured `Recall@1/3/5/10`, `Hit@3`, `MRR@10`, candidate recall (`@20=0.75 / @40=0.90`), theoretical max (`R@3=0.6250`), latency, and uncovered that `ms-marco-MiniLM-L-6-v2` reranking drops `R@3` `0.3250 → 0.1875`.
+  - **`.gitignore`**: added `*.enc`, `.veridict_keys/`, and `checkpoints*.jsonl`.
 - `packages/db/control_plane.py` now persists and hydrates all `investigation_jobs` lease, heartbeat, fencing, backoff, and history columns and enforces fenced compare-and-set transitions.
 - `packages/core/jobs.py` reclaims stale jobs via PostgreSQL instead of process-local memory and enforces request-bound idempotency fingerprints.
 - `services/api/routes.py` revalidates sessions on every SSE tick and enforces maximum stream lifetime (`event: session_expired` / `stream_expired`).
