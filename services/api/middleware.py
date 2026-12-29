@@ -9,6 +9,7 @@ one store read per token per TTL window.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import threading
 import time
@@ -105,7 +106,8 @@ class ActorRateLimitMiddleware:
 
         token = self._extract_token(scope)
         if token is not None:
-            actor_id = self._actor_id(scope, token)
+            # BE-03: Offload synchronous session lookup so async middleware never blocks the event loop.
+            actor_id = await asyncio.to_thread(self._actor_id, scope, token)
             key = f"actor:{actor_id}" if actor_id else f"token:{hashlib.sha256(token.encode()).hexdigest()[:16]}"
         else:
             key = f"ip:{self._client_ip(scope)}"

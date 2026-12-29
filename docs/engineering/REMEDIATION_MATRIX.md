@@ -76,7 +76,7 @@
 |---|---|---|---|
 | `BE-01` | Incremental split of `service.py` / `control_plane.py` | `OPEN` | Preserve interfaces. |
 | `BE-02` | Maintained PostgreSQL pool (`psycopg_pool.ConnectionPool`) | `OPEN` | Check `packages/db/connection.py`. |
-| `BE-03` | Avoid blocking async middleware on sync DB calls | `OPEN` | Audit `services/api/middleware.py`. |
+| `BE-03` | Avoid blocking async middleware on sync DB calls | `VERIFIED` | `ActorRateLimitMiddleware` offloads `_actor_id()` via `asyncio.to_thread`; tested in `test_sec_obs_be03.py`. |
 | `BE-04` | FastAPI lifespan for pools, worker, streams, telemetry | `VERIFIED` | `@asynccontextmanager lifespan` cleanly shuts down executor & bounded DB pool (`services/api/main.py`); tested in `test_be_04_and_be_10_lifespan_and_malformed_cursor`. |
 | `BE-05` | Typed schemas, OpenAPI contract tests | `OPEN` | Verify `/openapi.json`. |
 | `BE-06` | CORS methods (`DELETE`) & headers (`X-Client-Type`, `Idempotency-Key`) | `VERIFIED` | Fixed in `services/api/main.py`; proven by `test_be_06_cors_preflight_allows_delete_and_custom_headers`. |
@@ -114,7 +114,7 @@
 
 | Group | IDs | Current Status | Notes |
 |---|---|---|---|
-| Frontend | `FE-01`, `FE-03`, `FE-04`, `FE-06` `VERIFIED`; rest `OPEN` | Cleared sensitive `localStorage` portfolio book on logout (`FE-01`), replaced `Date.now()` with stable approval idempotency keys (`FE-03`), added quoted-field CSV parser with size/row caps (`FE-04`), and added `30s` `AbortController` timeout (`FE-06`). Remaining: `FE-05`, `FE-10` Playwright E2E. |
+| Frontend | `FE-01`, `FE-03`, `FE-04`, `FE-05`, `FE-06` `VERIFIED`; rest `OPEN` | Cleared sensitive `localStorage` portfolio book on logout (`FE-01`), replaced `Date.now()` with stable approval idempotency keys (`FE-03`), added quoted-field CSV parser with size/row caps (`FE-04`), added BigInt exact decimal-string helper `frontend/src/lib/money.ts` (`FE-05`), and added `30s` `AbortController` timeout (`FE-06`). Remaining: `FE-10` Playwright E2E suite. |
 | Operations | `OPS-01`, `OPS-02`, `OPS-08` `VERIFIED`; external `BLOCKED` | Added `.dockerignore` + `frontend/.dockerignore` (`OPS-08`), `/ready` schema check (`OPS-01`), and standalone worker (`OPS-02`). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
-| Observability | `OBS-10` `VERIFIED`; `OBS-01`..`09` partial | Added honest staging SLOs in `docs/SLOS.md` (`OBS-10`). Structured logging, OTel, Prometheus metrics, and correlation IDs active; external Prometheus/Grafana stack & multi-replica soak tests require staging infra. |
+| Observability | `OBS-03`, `OBS-04`, `OBS-10` `VERIFIED`; external `BLOCKED` | Added low-cardinality `veridict_jobs_total`, `veridict_sse_active_connections`, `veridict_ai_abstain_reason_total`, and `veridict_audit_chain_valid` in `prom_metrics.py` (`test_sec_obs_be03.py`) plus honest staging SLOs in `docs/SLOS.md`. External Prometheus/Grafana stack & multi-replica soak tests require staging infra. |
 | Repository | `REPO-01`..`REPO-09` `VERIFIED` (except clean-OS clone retest) | Completed `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`, `docs/RUNBOOK.md`, `docs/INTERVIEW_GUIDE.md`, `docs/CONFIGURATION.md`, `docs/API.md`, `docs/DATA_MODEL.md`, `docs/DEMO.md`, `docs/DISASTER_RECOVERY.md`, `docs/RELEASE_GATES.md`, `docs/BENCHMARKS.md`, `docs/adr/README.md`, `docs/engineering/REMEDIATION_MATRIX.md`, `docs/engineering/RESIDUAL_RISKS.md`. |
