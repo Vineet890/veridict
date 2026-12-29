@@ -174,7 +174,7 @@ export function InvestigationDetailView({
             </>
           )}
           <div className="mt-1 text-[11px] text-muted-foreground">
-            Directional estimate (not calibrated) · Prices: {inv.price_source_label || (inv.used_fixture_data ? "demo fixture" : "user-provided (not market data)")}
+            Directional estimate (not calibrated) · Historical 10-K disclosures are not live event evidence · Prices: {inv.price_source_label || (inv.used_fixture_data ? "demo fixture" : "user-provided (not market data)")}
           </div>
         </div>
         <div className="border-t border-border p-5 md:border-l md:border-t-0">

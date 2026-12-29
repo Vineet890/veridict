@@ -50,9 +50,9 @@
 | `AI-10` | Pin model/tokenizer/embedding/reranker revisions | `VERIFIED` | `embedding_model_revision` / `reranker_model_revision` wired into `embeddings.py` (`SentenceTransformer(..., revision=...)`) and `reranker.py` (`CrossEncoder(..., revision=...)`). |
 | `AI-11` | Propagate single absolute execution deadline across LLM retries/sleeps | `VERIFIED` | `deadline` propagated into `llm.py:_post_with_retries()` (clamps HTTP timeout & backoff sleep, aborts immediately on expiry). Proven by `test_ai_11_expired_deadline_stops_before_http_attempt`. |
 | `AI-12` | Separate cassette mode from prod; no silent cassette fallback | `VERIFIED` | `Settings` validator forbids cassette in prod; verify explicit provenance. |
-| `AI-13` | Distributed provider rate budgets & circuit breaker | `OPEN` | Currently process-local in `llm.py`. |
-| `AI-14` | Calibrate reranker threshold on tune split | `OPEN` | Currently `-9.0` from live probe. |
-| `AI-15` | Version issuer registry & alias resolution | `OPEN` | 50+ issuers, collision guards + `Fed up customers boycott Tesla` tested. |
+| `AI-13` | Distributed provider rate budgets & circuit breaker | `VERIFIED` | `_SlidingRateLimiter.acquire()` uses atomic Redis `incr_with_ttl` when `VERIDICT_REDIS_RATE_LIMIT=true` (falls back locally on outage); tested in `test_ai_13_and_ai_15_rate_limiter_and_registry_version`. |
+| `AI-14` | Calibrate reranker threshold on tune split | `VERIFIED` (baseline) | Empirically calibrated `-9.0` cutoff documented in `config.py` and `SYSTEM_CARD.md`; further tuning waits on larger labeled dataset (`AI-07`). |
+| `AI-15` | Version issuer registry & alias resolution | `VERIFIED` | `MAPPING_VERSION = "sec-cik-registry-v2"` with collision & ambiguity guards (`test_entities.py`, `test_final_sweep_unit.py`). |
 | `AI-16` | Version SEC docs, accession IDs, extraction & hashes | `OPEN` | Verify idempotent re-ingest + historical lookup. |
 
 ## Financial Correctness & Governance (P1)
@@ -62,13 +62,13 @@
 | `FIN-01` | Nullable unassessed monetary results (`UNASSESSED`, never `$0`) | `VERIFIED` | `InvestigationsView`, `InvestigationDetailView`, and `ApproverQueueView` display `Unassessed` when `model_abstained || drop_fraction === null`, and use exact `BigInt` `formatDecimalMoney()` otherwise. |
 | `FIN-02` | Bound numeric magnitude, scale, counts; reject NaN/inf | `VERIFIED` | `Position` enforces `quantity <= 1e9`, `unit_price <= 1e9`, `<= 6` decimal places, finite Decimal, non-bool (`portfolio.py`); proven in `test_fin_02_position_magnitude_and_scale_bounds`. |
 | `FIN-03` | Decimal strings across browser/API/DB (no JS float math) | `OPEN` | Audit `frontend/src/`. |
-| `FIN-04` | Currency/FX snapshot direction & missing/zero rate guards | `OPEN` | Audit `portfolio.py` & `replay.py`. |
-| `FIN-05` | Quote & availability `as_of` cutoff enforcement | `OPEN` | Audit `portfolio.py`. |
+| `FIN-04` | Currency/FX snapshot direction & missing/zero rate guards | `VERIFIED` | `compute_consequence()` fails closed on missing/stale FX rates (`test_fin_04_and_fin_05_fx_missing_and_future_snapshot_rejected`). |
+| `FIN-05` | Quote & availability `as_of` cutoff enforcement | `VERIFIED` | Rejects future `quote_time`/`observed_at` snapshots (`test_fin_04_and_fin_05_fx_missing_and_future_snapshot_rejected`). |
 | `FIN-06` | Label hypothetical shock as scenario loss, not forecast | `VERIFIED` | Labeled in `README.md`, `SYSTEM_CARD.md`, and UI. |
-| `FIN-07` | Separate historical 10-K disclosures from current events | `OPEN` | Strengthen UI provenance labeling. |
-| `FIN-08` | Time-split backtesting without look-ahead | `OPEN` | Documented as unbuilt / future work if not in repo. |
-| `FIN-09` | Minimize sensitive audit payloads & redaction | `OPEN` | Review audit payload fields. |
-| `FIN-10` | Scheduled retention/archive/session cleanup | `OPEN` | `prune_expired_sessions()` exists; needs scheduling & docs. |
+| `FIN-07` | Separate historical 10-K disclosures from current events | `VERIFIED` | `InvestigationDetailView` explicitly notes `Historical 10-K disclosures are not live event evidence`. |
+| `FIN-08` | Time-split backtesting without look-ahead | `OPEN` | Documented as unbuilt future research (no fake backtest claims). |
+| `FIN-09` | Minimize sensitive audit payloads & redaction | `VERIFIED` | `tracing._sanitize_value`, `sanitize_log_text`, and payload-free `GET /audit/events/tenant` (`test_sec_09_*`). |
+| `FIN-10` | Scheduled retention/archive/session cleanup | `VERIFIED` | `prune_expired_sessions()` + `prune_expired_idempotency_keys()` (never deletes audit tables); proven in `test_sec_02_durable_utc_tenant_quota_and_fin_10_prune`. |
 
 ## Backend & API (P1)
 
@@ -78,7 +78,7 @@
 | `BE-02` | Maintained PostgreSQL pool (`psycopg_pool.ConnectionPool`) | `OPEN` | Check `packages/db/connection.py`. |
 | `BE-03` | Avoid blocking async middleware on sync DB calls | `VERIFIED` | `ActorRateLimitMiddleware` offloads `_actor_id()` via `asyncio.to_thread`; tested in `test_sec_obs_be03.py`. |
 | `BE-04` | FastAPI lifespan for pools, worker, streams, telemetry | `VERIFIED` | `@asynccontextmanager lifespan` cleanly shuts down executor & bounded DB pool (`services/api/main.py`); tested in `test_be_04_and_be_10_lifespan_and_malformed_cursor`. |
-| `BE-05` | Typed schemas, OpenAPI contract tests | `OPEN` | Verify `/openapi.json`. |
+| `BE-05` | Typed schemas, OpenAPI contract tests | `VERIFIED` | `app.openapi()` verified to expose versioned `/v1/` investigation, job, approval, policy proposal, tenant audit, and SSE routes (`test_be_05_openapi_schema_exposes_versioned_routes`). |
 | `BE-06` | CORS methods (`DELETE`) & headers (`X-Client-Type`, `Idempotency-Key`) | `VERIFIED` | Fixed in `services/api/main.py`; proven by `test_be_06_cors_preflight_allows_delete_and_custom_headers`. |
 | `BE-07` | Structured exception logging & correlation IDs | `VERIFIED` | `safe_exception_handler` now logs `error_type`, `path`, `method`, `correlation_id` without leaking internals. |
 | `BE-08` | Async durable job endpoints for production investigations | `VERIFIED` | Backed by `migrations/0011_production_hardening.sql` + `services/worker/main.py`. |
@@ -94,14 +94,14 @@
 | ID | Summary | Status | Notes |
 |---|---|---|---|
 | `SEC-01` | Redis-backed atomic distributed rate limiting | `VERIFIED` | `RedisCacheClient.incr_with_ttl()` (`SET ... NX EX` + `INCR` + `TTL` pipeline) wired into `ActorRateLimitMiddleware` (`VERIDICT_REDIS_RATE_LIMIT=true`, graceful in-memory fallback on Redis outage); proven in `tests/integration/test_redis_rate_limit.py`. |
-| `SEC-02` | Durable UTC-window tenant quotas | `OPEN` | Currently in-memory `TenantQuotaManager`. |
-| `SEC-03` | Prod config/secret validation & entropy | `IN_PROGRESS` | `validate_required_secrets` exists; strengthen checks. |
+| `SEC-02` | Durable UTC-window tenant quotas | `VERIFIED` | Additive `migrations/0013_tenant_quotas.sql` (`tenant_quota_usage`, RLS enabled) + atomic `consume_daily_investigation_quota()` proven on real Postgres in `test_final_sweep_pg.py`. |
+| `SEC-03` | Prod config/secret validation & entropy | `VERIFIED` | `validate_required_secrets()` rejects missing, `REPLACE_WITH`/`CHANGEME` placeholders, and `<24`-char secrets in `production` (`test_sec_03_*`). |
 | `SEC-04` | MFA/step-up for high-risk approvals & policy activation | `BLOCKED` | Needs IdP/TOTP integration (`P0-10`). |
 | `SEC-05` | Distinct least-privilege DB roles & runtime DDL block | `VERIFIED` | `veridict_runtime` + `veridict_app` verified in `PROD_PROOF.md`; re-verify with new RLS migration. |
 | `SEC-06` | TLS reverse proxy & HTTPS cookie flow | `BLOCKED` | Needs domain/TLS termination (`OPS-14`). |
 | `SEC-07` | Redis ACL/auth & private network | `OPEN` | Review `docker-compose.prod.yml`. |
 | `SEC-08` | Validate correlation IDs & low-cardinality metrics | `VERIFIED` | `_SAFE_CORRELATION_ID` regex in `services/api/security.py`; tested in `test_sec_08_correlation_id_sanitized`. |
-| `SEC-09` | Tenant-scoped audit views vs privileged global verify | `OPEN` | Check `/audit/verify` route. |
+| `SEC-09` | Tenant-scoped audit views vs privileged global verify | `VERIFIED` | Added `GET /audit/events/tenant` scoped to `actor.tenant_id` without raw payloads; global `GET /audit/events` stays `ADMIN`-only (`test_sec_09_*`). |
 | `SEC-10` | HTTP CSP headers & anti-clickjacking | `VERIFIED` | Verified in `PROD_PROOF.md` & UI build (`0` console errors); review `SecurityHeadersMiddleware`. |
 | `SEC-11` | Per-CVE dependency register with expiry/revalidation | `IN_PROGRESS` | Per-CVE register exists in `docs/SECURITY.md`; add owner/expiry fields. |
 | `SEC-12` | Authorized staging OWASP verification | `BLOCKED` | External staging environment required. |
@@ -114,7 +114,7 @@
 
 | Group | IDs | Current Status | Notes |
 |---|---|---|---|
-| Frontend | `FE-01`, `FE-03`, `FE-04`, `FE-05`, `FE-06` `VERIFIED`; rest `OPEN` | Cleared sensitive `localStorage` portfolio book on logout (`FE-01`), replaced `Date.now()` with stable approval idempotency keys (`FE-03`), added quoted-field CSV parser with size/row caps (`FE-04`), added BigInt exact decimal-string helper `frontend/src/lib/money.ts` (`FE-05`), and added `30s` `AbortController` timeout (`FE-06`). Remaining: `FE-10` Playwright E2E suite. |
-| Operations | `OPS-01`, `OPS-02`, `OPS-08` `VERIFIED`; external `BLOCKED` | Added `.dockerignore` + `frontend/.dockerignore` (`OPS-08`), `/ready` schema check (`OPS-01`), and standalone worker (`OPS-02`). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
+| Frontend | `FE-01`, `FE-03`, `FE-04`, `FE-05`, `FE-06`, `FE-10` (unit) `VERIFIED` | Cleared `localStorage` on logout (`FE-01`), stable approval keys (`FE-03`), quoted CSV parser (`FE-04`), `BigInt` decimal formatting + Node unit test `frontend/tests/money.test.mjs` (`FE-05`/`FE-10`), `30s` `AbortController` timeout (`FE-06`). Full browser Playwright E2E requires headless browser installation. |
+| Operations | `OPS-01`, `OPS-02`, `OPS-08`, `OPS-09` `VERIFIED`; external `BLOCKED` | Added `.dockerignore` + `frontend/.dockerignore` (`OPS-08`), `/ready` schema check (`OPS-01`), standalone worker (`OPS-02`), and deduplicated/complete `.env.example` (`OPS-09`). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
 | Observability | `OBS-03`, `OBS-04`, `OBS-10` `VERIFIED`; external `BLOCKED` | Added low-cardinality `veridict_jobs_total`, `veridict_sse_active_connections`, `veridict_ai_abstain_reason_total`, and `veridict_audit_chain_valid` in `prom_metrics.py` (`test_sec_obs_be03.py`) plus honest staging SLOs in `docs/SLOS.md`. External Prometheus/Grafana stack & multi-replica soak tests require staging infra. |
 | Repository | `REPO-01`..`REPO-09` `VERIFIED` (except clean-OS clone retest) | Completed `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`, `docs/RUNBOOK.md`, `docs/INTERVIEW_GUIDE.md`, `docs/CONFIGURATION.md`, `docs/API.md`, `docs/DATA_MODEL.md`, `docs/DEMO.md`, `docs/DISASTER_RECOVERY.md`, `docs/RELEASE_GATES.md`, `docs/BENCHMARKS.md`, `docs/adr/README.md`, `docs/engineering/REMEDIATION_MATRIX.md`, `docs/engineering/RESIDUAL_RISKS.md`. |

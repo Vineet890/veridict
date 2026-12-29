@@ -540,6 +540,38 @@ def list_audit_events(
         raise HTTPException(status_code=403, detail=str(exc))
 
 
+@router.get("/audit/events/tenant")
+def list_tenant_audit_events(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=100),
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    """SEC-09: Tenant-scoped audit metadata view (excludes cross-tenant records and raw payloads)."""
+    service = _get_service(request)
+    try:
+        require_role(actor, Role.APPROVER)
+        visible_ids = {
+            r["investigation_id"] for r in service.list_investigations(actor, limit=100)
+        }
+        records = service.audit_log.list_records(offset=0, limit=500)
+        scoped = [
+            {
+                "sequence_number": r.sequence,
+                "event_id": r.event_id,
+                "occurred_at": r.occurred_at.isoformat() if hasattr(r.occurred_at, "isoformat") else str(r.occurred_at),
+                "event_type": r.event_type,
+                "actor_id": r.actor_id,
+                "investigation_id": r.investigation_id,
+                "event_hash": r.record_hash,
+            }
+            for r in records
+            if r.investigation_id in visible_ids
+        ][:limit]
+        return {"tenant_id": actor.tenant_id, "items": scoped, "count": len(scoped)}
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+
 @router.get("/policies")
 def list_policies(
     request: Request,

@@ -953,6 +953,53 @@ class PostgresControlPlaneStore:
                             )
         return published
 
+    # --- SEC-02: Durable UTC-window tenant quotas ---
+
+    def consume_daily_investigation_quota(
+        self,
+        *,
+        tenant_id: str,
+        limit: int,
+    ) -> bool:
+        """Atomically consume 1 UTC-day investigation quota slot under RLS. Returns False if exhausted."""
+        with pooled_connection(tenant_id=tenant_id) as conn:
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO tenant_quota_usage (tenant_id, utc_day, investigations_used)
+                        VALUES (%s, (now() AT TIME ZONE 'UTC')::date, 0)
+                        ON CONFLICT (tenant_id, utc_day) DO NOTHING
+                        """,
+                        (tenant_id,),
+                    )
+                    cur.execute(
+                        """
+                        UPDATE tenant_quota_usage
+                        SET investigations_used = investigations_used + 1,
+                            updated_at = now()
+                        WHERE tenant_id = %s
+                          AND utc_day = (now() AT TIME ZONE 'UTC')::date
+                          AND investigations_used < %s
+                        RETURNING investigations_used
+                        """,
+                        (tenant_id, max(1, int(limit))),
+                    )
+                    return cur.fetchone() is not None
+
+    # --- FIN-10: Retention & cleanup helper ---
+
+    def prune_expired_idempotency_keys(self, *, tenant_id: str) -> int:
+        """Delete expired request-idempotency rows for a tenant (never touches audit tables)."""
+        with pooled_connection(tenant_id=tenant_id) as conn:
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "DELETE FROM idempotency_keys WHERE tenant_id = %s AND expires_at < now()",
+                        (tenant_id,),
+                    )
+                    return int(cur.rowcount or 0)
+
     def append_note(
         self,
         investigation_id: str,

@@ -243,6 +243,9 @@ def load_settings() -> Settings:
         retrieval_candidates=int(os.getenv("VERIDICT_RETRIEVAL_CANDIDATES", "20")),
         rerank_pool_size=int(os.getenv("VERIDICT_RERANK_POOL_SIZE", "20")),
         retrieval_top_k=int(os.getenv("VERIDICT_RETRIEVAL_TOP_K", "3")),
+        scout_top_k=int(os.getenv("VERIDICT_SCOUT_TOP_K", "3")),
+        embedding_model_revision=os.getenv("EMBEDDING_MODEL_REVISION", "main").strip() or "main",
+        reranker_model_revision=os.getenv("RERANKER_MODEL_REVISION", "main").strip() or "main",
         rerank_min_score=float(os.getenv("VERIDICT_RERANK_MIN_SCORE", "-9.0")),
         llm_primary_provider=os.getenv("LLM_PRIMARY_PROVIDER", "groq").strip().lower(),
         llm_primary_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip(),
@@ -279,16 +282,20 @@ def get_settings() -> Settings:
 
 
 def validate_required_secrets(settings: Settings | None = None) -> None:
-    """Fail closed with safe messages when mandatory production secrets are absent."""
+    """SEC-03: Fail closed when mandatory production secrets are missing, placeholders, or low-entropy."""
     cfg = settings or get_settings()
     if cfg.env != "production":
         return
-    missing = [
-        name
-        for name in ("DATABASE_URL", "VERIDICT_SESSION_SECRET", "VERIDICT_AUDIT_SIGNING_KEY")
-        if not os.getenv(name)
-    ]
-    if missing:
+    issues: list[str] = []
+    for name in ("DATABASE_URL", "VERIDICT_SESSION_SECRET", "VERIDICT_AUDIT_SIGNING_KEY"):
+        val = (os.getenv(name) or "").strip()
+        if not val:
+            issues.append(f"{name} (missing)")
+        elif "REPLACE_WITH" in val.upper() or "CHANGEME" in val.upper():
+            issues.append(f"{name} (placeholder)")
+        elif name != "DATABASE_URL" and len(val) < 24:
+            issues.append(f"{name} (too short; min 24 chars)")
+    if issues:
         raise RuntimeError(
-            f"Missing required production configuration keys: {', '.join(missing)}"
+            f"Invalid production configuration: {', '.join(issues)}"
         )

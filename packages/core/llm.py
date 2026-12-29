@@ -118,12 +118,32 @@ class _CircuitBreaker:
 
 
 class _SlidingRateLimiter:
-    def __init__(self, max_per_minute: int) -> None:
+    def __init__(self, max_per_minute: int, provider: str = "default") -> None:
         self._max = max_per_minute
+        self._provider = provider
         self._calls: deque[float] = deque()
         self._lock = threading.Lock()
 
     def acquire(self) -> None:
+        # AI-13: Coordinate provider RPM across replicas via Redis when enabled.
+        if os.getenv("VERIDICT_REDIS_RATE_LIMIT", "false").strip().lower() in {
+            "1", "true", "yes", "on"
+        }:
+            try:
+                from packages.db.redis_cache import cache
+
+                res = cache.incr_with_ttl(cache.cache_key("llm_rl", self._provider), 60)
+                if res is not None:
+                    count, _ttl = res
+                    if count > self._max:
+                        raise RateLimitError(
+                            f"Distributed LLM gateway rate limit exceeded for {self._provider}"
+                        )
+                    return
+            except RateLimitError:
+                raise
+            except Exception:  # noqa: BLE001 -- fail back to local window on Redis error
+                pass
         now = time.monotonic()
         with self._lock:
             while self._calls and now - self._calls[0] >= 60.0:
@@ -152,7 +172,7 @@ def _get_limiter(provider: str) -> _SlidingRateLimiter:
     cfg = get_settings()
     with _STATE_LOCK:
         if provider not in _LIMITERS:
-            _LIMITERS[provider] = _SlidingRateLimiter(cfg.llm_rate_limit_per_min)
+            _LIMITERS[provider] = _SlidingRateLimiter(cfg.llm_rate_limit_per_min, provider=provider)
         return _LIMITERS[provider]
 
 
