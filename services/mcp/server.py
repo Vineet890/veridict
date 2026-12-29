@@ -32,6 +32,7 @@ from packages.core.tools import (
 load_dotenv()
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-03-26", "2024-11-05")
 SERVER_INFO = {"name": "veridict-mcp", "version": "0.2.0"}
 _MAX_LINE_BYTES = 65536
 _MAX_OUTPUT_BYTES = 65536
@@ -41,9 +42,18 @@ _ALLOWED_METHODS = frozenset(
 
 
 def actor_from_env() -> Actor:
+    """MCP-01: Local stdio defaults to viewer; never permits approver/admin escalation via env."""
     actor_id = os.getenv("VERIDICT_MCP_ACTOR_ID", "mcp-local-viewer").strip() or "mcp-local-viewer"
     raw_role = os.getenv("VERIDICT_MCP_ROLE", "viewer").strip().lower()
     tenant_id = os.getenv("VERIDICT_MCP_TENANT_ID", "default").strip() or "default"
+    if raw_role in {"approver", "admin"}:
+        raise PermissionError(
+            "MCP stdio server forbids approver/admin role elevation via environment variables"
+        )
+    if raw_role == "analyst" and os.getenv("VERIDICT_MCP_ALLOW_ANALYST", "").strip() != "1":
+        raise PermissionError(
+            "MCP analyst role requires explicit VERIDICT_MCP_ALLOW_ANALYST=1"
+        )
     role = Role(raw_role)
     return Actor(
         actor_id=actor_id,
@@ -95,11 +105,17 @@ def handle_rpc_request(
         return None
 
     if method == "initialize":
+        requested = params.get("protocolVersion")
+        negotiated = (
+            requested
+            if isinstance(requested, str) and requested in SUPPORTED_PROTOCOL_VERSIONS
+            else MCP_PROTOCOL_VERSION
+        )
         return {
             "jsonrpc": "2.0",
             "id": req_id,
             "result": {
-                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "protocolVersion": negotiated,
                 "capabilities": {"tools": {}},
                 "serverInfo": SERVER_INFO,
             },
@@ -175,8 +191,17 @@ def serve_stdio() -> None:
         service = InvestigationService()
     registry = service.build_tool_registry()
 
-    for raw_line in sys.stdin:
+    # MCP-03: Bounded read prevents unbounded memory allocation on oversized stdin lines.
+    while True:
+        raw_line = sys.stdin.readline(_MAX_LINE_BYTES + 1)
+        if not raw_line:
+            break
         if len(raw_line.encode("utf-8")) > _MAX_LINE_BYTES:
+            if not raw_line.endswith("\n"):
+                while True:
+                    chunk = sys.stdin.readline(_MAX_LINE_BYTES)
+                    if not chunk or chunk.endswith("\n"):
+                        break
             err = {
                 "jsonrpc": "2.0",
                 "id": None,

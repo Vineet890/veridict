@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from packages.core.embeddings import MODEL_NAME, embed_query
 from packages.db.connection import pooled_connection
@@ -45,6 +46,10 @@ VECTOR_SQL = """
     WHERE (%(ticker)s::text IS NULL OR d.metadata->>'ticker' = %(ticker)s)
       AND c.embedding_model = %(embedding_model)s
       AND NOT (d.source_type = ANY(%(excluded)s))
+      AND (%(as_of)s::timestamptz IS NULL OR (
+          (d.published_at IS NULL OR d.published_at <= %(as_of)s::timestamptz)
+          AND d.ingested_at <= %(as_of)s::timestamptz
+      ))
     ORDER BY c.embedding <=> %(query)s::vector
     LIMIT %(limit)s
 """
@@ -60,6 +65,10 @@ LEXICAL_SQL = """
     WHERE c.content_tsv @@ to_tsquery('english', %(q)s)
       AND (%(ticker)s::text IS NULL OR d.metadata->>'ticker' = %(ticker)s)
       AND NOT (d.source_type = ANY(%(excluded)s))
+      AND (%(as_of)s::timestamptz IS NULL OR (
+          (d.published_at IS NULL OR d.published_at <= %(as_of)s::timestamptz)
+          AND d.ingested_at <= %(as_of)s::timestamptz
+      ))
     ORDER BY score DESC
     LIMIT %(limit)s
 """
@@ -82,6 +91,7 @@ def vector_search(
     limit: int = 20,
     ticker: str | None = None,
     *,
+    as_of: datetime | None = None,
     conn=None,
 ) -> list[dict]:
     bounded = max(1, min(limit, 50))
@@ -92,6 +102,7 @@ def vector_search(
         "limit": bounded,
         "embedding_model": MODEL_NAME,
         "excluded": EXCLUDED_SOURCE_TYPES,
+        "as_of": as_of,
     }
     if conn is not None:
         with conn.cursor() as cur:
@@ -108,6 +119,7 @@ def lexical_search(
     limit: int = 20,
     ticker: str | None = None,
     *,
+    as_of: datetime | None = None,
     conn=None,
 ) -> list[dict]:
     bounded = max(1, min(limit, 50))
@@ -119,6 +131,7 @@ def lexical_search(
         "ticker": ticker,
         "limit": bounded,
         "excluded": EXCLUDED_SOURCE_TYPES,
+        "as_of": as_of,
     }
     if conn is not None:
         with conn.cursor() as cur:

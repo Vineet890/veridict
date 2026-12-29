@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections import deque
@@ -11,6 +12,8 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from packages.core.metrics import METRICS
+
+_SAFE_CORRELATION_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 class BodySizeLimitMiddleware:
@@ -161,7 +164,8 @@ class SecurityHeadersMiddleware:
         started = time.perf_counter()
         headers = {k.lower(): v for k, v in scope.get("headers", ())}
         raw_cid = headers.get(b"x-correlation-id", b"").decode("latin-1").strip()
-        correlation_id = raw_cid[:128] if raw_cid else str(uuid4())
+        # SEC-08: Reject malformed/control characters to prevent log & header injection.
+        correlation_id = raw_cid if _SAFE_CORRELATION_ID.match(raw_cid) else str(uuid4())
         scope.setdefault("state", {})["correlation_id"] = correlation_id
         status_code = 0
 

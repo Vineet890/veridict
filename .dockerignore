@@ -1,0 +1,31 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+*.sql.bak
+
+# VCS and local caches
+.git
+.github
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+
+# Frontend / build outputs
+node_modules
+frontend/node_modules
+frontend/dist
+dist
+
+# Docs, assets, tests, and local scratch notes not needed in API runtime image
+assets
+docs
+tests
+*.md
+!README.md
