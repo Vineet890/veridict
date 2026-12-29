@@ -109,11 +109,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Local Ed25519 audit checkpoint CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_sign = sub.add_parser("sign", help="Sign current verified audit chain head")
+    p_sign = sub.add_parser("sign-db", help="Sign verified PostgreSQL audit chain head")
     p_sign.add_argument("--key-dir", type=Path, default=Path(".veridict_keys"))
     p_sign.add_argument("--export", type=Path, default=None)
-    p_sign.add_argument("--sequence", type=int, default=None)
-    p_sign.add_argument("--record-hash", type=str, default=None)
+
+    p_off = sub.add_parser("sign-offline", help="Sign an offline-supplied sequence/hash (marked unverified)")
+    p_off.add_argument("--key-dir", type=Path, default=Path(".veridict_keys"))
+    p_off.add_argument("--export", type=Path, default=None)
+    p_off.add_argument("--sequence", type=int, required=True)
+    p_off.add_argument("--record-hash", type=str, required=True)
+
+    p_alias = sub.add_parser("sign", help="Alias for sign-db (verified PostgreSQL audit chain head)")
+    p_alias.add_argument("--key-dir", type=Path, default=Path(".veridict_keys"))
+    p_alias.add_argument("--export", type=Path, default=None)
 
     p_ver = sub.add_parser("verify", help="Verify signed checkpoints in a JSONL file")
     p_ver.add_argument("--key-dir", type=Path, default=Path(".veridict_keys"))
@@ -128,12 +136,17 @@ def main() -> None:
     args = parser.parse_args()
     provider = LocalFileEd25519Provider(args.key_dir)
 
-    if args.cmd == "sign":
-        if args.sequence is not None and args.record_hash:
-            seq, rec_hash = args.sequence, args.record_hash
-        else:
-            seq, rec_hash = _fetch_verified_db_audit_head()
-        cp = provider.sign_checkpoint(sequence=seq, record_hash=rec_hash)
+    if args.cmd in {"sign", "sign-db"}:
+        seq, rec_hash = _fetch_verified_db_audit_head()
+        cp = {**provider.sign_checkpoint(sequence=seq, record_hash=rec_hash), "source": "verified_db_ledger"}
+        if args.export is not None:
+            provider.export_checkpoint_jsonl(cp, args.export)
+        print(json.dumps(cp, indent=2))
+    elif args.cmd == "sign-offline":
+        cp = {
+            **provider.sign_checkpoint(sequence=args.sequence, record_hash=args.record_hash),
+            "source": "offline_unverified_input",
+        }
         if args.export is not None:
             provider.export_checkpoint_jsonl(cp, args.export)
         print(json.dumps(cp, indent=2))

@@ -256,3 +256,24 @@ jobs:
         with:
           name: veridict-cyclonedx-sbom
           path: veridict-sbom.cdx.json
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v5.3.1
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: "22"
+      - name: Build React dashboard and run Node unit tests
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          node --experimental-strip-types --test tests/money.test.mjs tests/jobRecovery.test.mjs
+          npm run build
+      - name: Install Python dependencies and Playwright Chromium
+        run: |
+          uv sync --frozen
+          uv run python -m playwright install --with-deps chromium
+      - name: Run Playwright browser E2E suite (must execute, never skip)
+        run: uv run pytest tests/e2e/test_browser_e2e.py -v --strict-markers -rs

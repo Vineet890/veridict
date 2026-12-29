@@ -58,7 +58,14 @@ def test_real_chromium_e2e_and_accessibility() -> None:
 
     api_port = _free_port()
     ui_port = _free_port()
+    # Use an isolated in-memory auth/investigation service with zero cloud deps.
+    monkeypatch_restore = {
+        k: os.environ.get(k)
+        for k in ("VERIDICT_REQUIRE_PRIVILEGED_MFA", "VERIDICT_USE_RERANKER", "VERIDICT_EVAL_MODE")
+    }
     os.environ["VERIDICT_REQUIRE_PRIVILEGED_MFA"] = "false"
+    os.environ["VERIDICT_USE_RERANKER"] = "false"
+    os.environ["VERIDICT_EVAL_MODE"] = "cassette"
 
     auth = AuthService()
     auth.create_user(username="e2e_analyst", password="StrongE2ePassword!1", role=Role.ANALYST)
@@ -67,6 +74,7 @@ def test_real_chromium_e2e_and_accessibility() -> None:
         settings=Settings(
             env="test",
             auth_disabled_loopback_dev=False,
+            llm_provider_chain=["cassette"],
             cors_origins=[f"http://127.0.0.1:{ui_port}", "http://127.0.0.1:5173"],
         ),
         auth_service=auth,
@@ -153,47 +161,111 @@ def test_real_chromium_e2e_and_accessibility() -> None:
                 page.get_by_role("button", name="Sign out").first.click()
                 page.wait_for_timeout(300)
 
-            # 5. Live API check inside browser context (login -> capabilities -> logout -> revoked).
-            api_status = page.evaluate(
+            # 5. Authenticated end-to-end workflow inside browser context:
+            #    analyst login -> capabilities -> MFA enroll -> submit durable job -> poll ->
+            #    logout -> independent approver login -> verify audit chain -> logout -> revoked.
+            workflow = page.evaluate(
                 """async () => {
-                    const lr = await fetch('/api/auth/login', {
+                    const login = async (username, password) => {
+                        const r = await fetch('/api/auth/login', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json', 'X-Client-Type': 'browser'},
+                            body: JSON.stringify({username, password})
+                        });
+                        return {status: r.status, body: await r.json()};
+                    };
+                    const a = await login('e2e_analyst', 'StrongE2ePassword!1');
+                    const caps = await fetch('/api/system/capabilities');
+                    const capsJson = await caps.json();
+                    const mfa = await fetch('/api/auth/mfa/enroll', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json', 'X-Client-Type': 'browser'},
-                        body: JSON.stringify({username: 'e2e_analyst', password: 'StrongE2ePassword!1'})
+                        headers: {'X-CSRF-Token': a.body.csrf_token}
                     });
-                    const ld = await lr.json();
-                    const cr = await fetch('/api/system/capabilities');
-                    const cd = await cr.json();
-                    const mr = await fetch('/api/auth/mfa/enroll', {
+                    const sub = await fetch('/api/investigations/jobs', {
                         method: 'POST',
-                        headers: {'X-CSRF-Token': ld.csrf_token}
+                        headers: {'Content-Type': 'application/json', 'X-CSRF-Token': a.body.csrf_token},
+                        body: JSON.stringify({
+                            headline: 'Unloaded issuer NKE test event',
+                            portfolio_name: 'E2E Book',
+                            positions: [{ticker: 'NKE', quantity: '10', unit_price: '80.00', currency: 'USD'}],
+                            is_fixture: true,
+                            idempotency_key: 'e2e-browser-job-1'
+                        })
                     });
-                    const lo = await fetch('/api/auth/logout', {
+                    const subJson = await sub.json();
+                    let job = subJson;
+                    for (let i = 0; i < 90; i++) {
+                        if (['succeeded', 'failed'].includes((job.status || '').toLowerCase())) break;
+                        await new Promise(r => setTimeout(r, 500));
+                        const jr = await fetch('/api/investigations/jobs/' + subJson.job_id);
+                        job = await jr.json();
+                    }
+                    const invId = job.result_investigation_id;
+                    const inv = invId ? await fetch('/api/investigations/' + invId) : {status: 0};
+                    await fetch('/api/auth/logout', {
                         method: 'POST',
-                        headers: {'X-CSRF-Token': ld.csrf_token}
+                        headers: {'X-CSRF-Token': a.body.csrf_token}
                     });
-                    const after = await fetch('/api/auth/me');
+                    const afterA = await fetch('/api/auth/me');
+
+                    // Second independent approver verifies audit chain and triggers replay.
+                    const ap = await login('e2e_approver', 'StrongE2ePassword!2');
+                    const aud = await fetch('/api/audit/verify');
+                    const audJson = await aud.json();
+                    let replayStatus = 0;
+                    if (invId) {
+                        const rp = await fetch('/api/investigations/' + invId + '/replay', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json', 'X-CSRF-Token': ap.body.csrf_token},
+                            body: JSON.stringify({mode: 'exact'})
+                        });
+                        replayStatus = rp.status;
+                    }
+                    await fetch('/api/auth/logout', {
+                        method: 'POST',
+                        headers: {'X-CSRF-Token': ap.body.csrf_token}
+                    });
+                    const afterAp = await fetch('/api/auth/me');
                     return {
-                        login: lr.status,
-                        caps: cr.status,
-                        profile: cd.profile,
-                        mfaEnroll: mr.status,
-                        logout: lo.status,
-                        afterLogout: after.status,
+                        analystLogin: a.status,
+                        capsStatus: caps.status,
+                        profile: capsJson.profile,
+                        mfaEnroll: mfa.status,
+                        jobSubmit: sub.status,
+                        jobFinalStatus: (job.status || '').toLowerCase(),
+                        invStatus: inv.status,
+                        afterAnalystLogout: afterA.status,
+                        approverLogin: ap.status,
+                        auditStatus: aud.status,
+                        auditValid: audJson.valid,
+                        replayStatus,
+                        afterApproverLogout: afterAp.status,
                     };
                 }"""
             )
-            assert api_status["login"] == 200
-            assert api_status["caps"] == 200
-            assert api_status["profile"] == "local"
-            assert api_status["mfaEnroll"] == 200
-            assert api_status["logout"] == 200
-            assert api_status["afterLogout"] == 401
+            assert workflow["analystLogin"] == 200
+            assert workflow["capsStatus"] == 200
+            assert workflow["profile"] == "local"
+            assert workflow["mfaEnroll"] == 200
+            assert workflow["jobSubmit"] == 202
+            assert workflow["jobFinalStatus"] == "succeeded"
+            assert workflow["invStatus"] == 200
+            assert workflow["afterAnalystLogout"] == 401
+            assert workflow["approverLogin"] == 200
+            assert workflow["auditStatus"] == 200
+            assert workflow["auditValid"] is True
+            assert workflow["replayStatus"] == 200
+            assert workflow["afterApproverLogout"] == 401
 
             browser.close()
     finally:
         server.should_exit = True
         httpd.shutdown()
+        for k, v in monkeypatch_restore.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
     assert page_errors == [], f"Uncaught page errors: {page_errors}"
     assert not [e for e in console_errors if "401" not in e], f"Console errors: {console_errors}"

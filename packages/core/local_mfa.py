@@ -448,9 +448,12 @@ class LocalMfaManager:
 
         enforce_priv = require_for_privileged
         if enforce_priv is None:
-            enforce_priv = os.getenv("VERIDICT_REQUIRE_PRIVILEGED_MFA", "false").strip().lower() in {
-                "1", "true", "yes", "on",
-            }
+            env_val = os.getenv("VERIDICT_REQUIRE_PRIVILEGED_MFA")
+            if env_val is not None:
+                enforce_priv = env_val.strip().lower() in {"1", "true", "yes", "on"}
+            else:
+                # Default ON in production; explicit opt-out required for dev convenience.
+                enforce_priv = os.getenv("VERIDICT_ENV", "development").strip().lower() == "production"
         is_privileged = (role or "").lower() in {"approver", "admin"}
 
         st = self.status(user_id)

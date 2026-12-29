@@ -38,12 +38,12 @@ def _score_list(got: list[str], exp: set[str], ks: tuple[int, ...] = (1, 3, 5, 1
     return out
 
 
-def run_ablation() -> None:
+def run_ablation(split_name: str = "tune", *, skip_rerank: bool = False) -> None:
     data = json.loads((DATA_DIR / "eval_splits.json").read_text(encoding="utf-8"))
-    tune = [c for c in data.get("tune", []) if c.get("expected_evidence_ids")]
+    tune = [c for c in data.get(split_name, []) if c.get("expected_evidence_ids")]
     rel_counts = [len(set(c["expected_evidence_ids"])) for c in tune]
 
-    print(f"Tune split labeled cases: {len(tune)}")
+    print(f"Split={split_name} labeled cases: {len(tune)}")
     print(f"Avg relevant chunks/query: {sum(rel_counts) / max(1, len(rel_counts)):.2f} (min={min(rel_counts)}, max={max(rel_counts)})")
     for k in (1, 3, 5, 10):
         max_r = sum(min(k, n) / n for n in rel_counts) / max(1, len(rel_counts))
@@ -54,8 +54,9 @@ def run_ablation() -> None:
         "lexical_only": [],
         "hybrid_rrf_20": [],
         "hybrid_rrf_40": [],
-        "hybrid_rrf_20_rerank": [],
     }
+    if not skip_rerank:
+        buckets["hybrid_rrf_20_rerank"] = []
     latencies: dict[str, list[float]] = {k: [] for k in buckets}
     cand_recall_20: list[float] = []
     cand_recall_40: list[float] = []
@@ -84,10 +85,11 @@ def run_ablation() -> None:
         latencies["hybrid_rrf_20"].append((time.perf_counter() - t0) * 1000)
         buckets["hybrid_rrf_20"].append(_score_list([_label(h) for h in h20], exp))
 
-        t0 = time.perf_counter()
-        rr20 = rerank(q, h20, top_k=10, min_score=None)
-        latencies["hybrid_rrf_20_rerank"].append((time.perf_counter() - t0) * 1000)
-        buckets["hybrid_rrf_20_rerank"].append(_score_list([_label(h) for h in rr20], exp))
+        if not skip_rerank:
+            t0 = time.perf_counter()
+            rr20 = rerank(q, h20, top_k=10, min_score=None)
+            latencies["hybrid_rrf_20_rerank"].append((time.perf_counter() - t0) * 1000)
+            buckets["hybrid_rrf_20_rerank"].append(_score_list([_label(h) for h in rr20], exp))
 
         t0 = time.perf_counter()
         v40 = vector_search(q, limit=40, ticker=ticker)
@@ -116,4 +118,10 @@ def run_ablation() -> None:
 
 
 if __name__ == "__main__":
-    run_ablation()
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--split", choices=("tune", "held_out"), default="tune")
+    ap.add_argument("--skip-rerank", action="store_true", default=False)
+    ns = ap.parse_args()
+    run_ablation(ns.split, skip_rerank=ns.skip_rerank)
