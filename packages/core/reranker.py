@@ -22,7 +22,8 @@ def get_reranker() -> Any:
         configure_ml_runtime()
         from sentence_transformers import CrossEncoder
 
-        _reranker = CrossEncoder(RERANKER_MODEL)
+        rev = get_settings().reranker_model_revision
+        _reranker = CrossEncoder(RERANKER_MODEL, revision=rev if rev and rev != "main" else None)
     return _reranker
 
 

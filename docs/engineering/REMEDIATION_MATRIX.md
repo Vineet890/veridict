@@ -47,8 +47,8 @@
 | `AI-07` | Expand independently labeled dataset (150+ target) | `OPEN` | Current `eval_splits.json` has `48` cases (`24` tune / `24` held-out) with real SEC chunk IDs. |
 | `AI-08` | Calibrate directional scenario shock vs baselines | `OPEN` | Honest MAE vs const `0.05` published. |
 | `AI-09` | Detect conflicting evidence & pass conflict flag to policy | `VERIFIED` | `detect_source_conflict()` in `packages/core/agents.py` wired into `evaluate_policy(source_conflict=...)`; tested in `test_p1_hardening.py`. |
-| `AI-10` | Pin model/tokenizer/embedding/reranker revisions | `IN_PROGRESS` | Added `embedding_model_revision` / `reranker_model_revision` config fields (`config.py`); wire into HuggingFace loaders next. |
-| `AI-11` | Propagate single absolute execution deadline across LLM retries/sleeps | `OPEN` | Inspect `packages/core/llm.py`. |
+| `AI-10` | Pin model/tokenizer/embedding/reranker revisions | `VERIFIED` | `embedding_model_revision` / `reranker_model_revision` wired into `embeddings.py` (`SentenceTransformer(..., revision=...)`) and `reranker.py` (`CrossEncoder(..., revision=...)`). |
+| `AI-11` | Propagate single absolute execution deadline across LLM retries/sleeps | `VERIFIED` | `deadline` propagated into `llm.py:_post_with_retries()` (clamps HTTP timeout & backoff sleep, aborts immediately on expiry). Proven by `test_ai_11_expired_deadline_stops_before_http_attempt`. |
 | `AI-12` | Separate cassette mode from prod; no silent cassette fallback | `VERIFIED` | `Settings` validator forbids cassette in prod; verify explicit provenance. |
 | `AI-13` | Distributed provider rate budgets & circuit breaker | `OPEN` | Currently process-local in `llm.py`. |
 | `AI-14` | Calibrate reranker threshold on tune split | `OPEN` | Currently `-9.0` from live probe. |
@@ -83,7 +83,7 @@
 | `BE-07` | Structured exception logging & correlation IDs | `VERIFIED` | `safe_exception_handler` now logs `error_type`, `path`, `method`, `correlation_id` without leaking internals. |
 | `BE-08` | Async durable job endpoints for production investigations | `VERIFIED` | Backed by `migrations/0011_production_hardening.sql` + `services/worker/main.py`. |
 | `BE-09` | Centralized header/body validation & key bounds | `OPEN` | Check routes/security middleware. |
-| `BE-10` | Opaque cursor pagination (timestamp + UUID) | `OPEN` | Currently `offset`/`limit`. |
+| `BE-10` | Opaque cursor pagination (timestamp + UUID) | `IN_PROGRESS` | Added validated `encode_cursor` / `decode_cursor` in `packages/core/pagination.py` (tested in `test_p1_batch2.py`); wire into list SQL query next. |
 | `BE-11` | Reject unknown policy versions on re-evaluation | `VERIFIED` | `replay_investigation()` raises `KeyError`; proven by `test_be_11_unknown_policy_version_rejected_on_reevaluate`. |
 | `BE-12` | Clean app factory / DI without fragile globals | `OPEN` | `create_app()` exists; audit global hooks. |
 | `BE-13` | Transactional outbox for notifications/events | `VERIFIED` | `outbox_events` written atomically in `save_approval_bundle()`; publisher loop left as follow-up. |
@@ -114,7 +114,7 @@
 
 | Group | IDs | Current Status | Notes |
 |---|---|---|---|
-| Frontend | `FE-01`, `FE-04`, `FE-06` `VERIFIED`; rest `OPEN` | Cleared sensitive `localStorage` portfolio book on logout (`FE-01`), added quoted-field CSV parser with size/row caps (`FE-04`), and added `30s` `AbortController` timeout (`FE-06`). Remaining: `FE-03`, `FE-05`, `FE-10` Playwright E2E. |
+| Frontend | `FE-01`, `FE-03`, `FE-04`, `FE-06` `VERIFIED`; rest `OPEN` | Cleared sensitive `localStorage` portfolio book on logout (`FE-01`), replaced `Date.now()` with stable approval idempotency keys (`FE-03`), added quoted-field CSV parser with size/row caps (`FE-04`), and added `30s` `AbortController` timeout (`FE-06`). Remaining: `FE-05`, `FE-10` Playwright E2E. |
 | Operations | `OPS-01`, `OPS-02`, `OPS-08` `VERIFIED`; external `BLOCKED` | Added `.dockerignore` + `frontend/.dockerignore` (`OPS-08`), `/ready` schema check (`OPS-01`), and standalone worker (`OPS-02`). External backups/staging/DR/multi-replica `BLOCKED` on infra. |
 | Observability | `OBS-01`..`OBS-10` | `OPEN` | Structured logging, OTel, Prometheus metrics exist; expand job/worker/pool/AI metrics + documented SLOs & failure injection. |
 | Repository | `REPO-01`..`REPO-09` `VERIFIED` (except clean-OS clone retest) | Completed `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`, `docs/RUNBOOK.md`, `docs/INTERVIEW_GUIDE.md`, `docs/CONFIGURATION.md`, `docs/API.md`, `docs/DATA_MODEL.md`, `docs/DEMO.md`, `docs/DISASTER_RECOVERY.md`, `docs/RELEASE_GATES.md`, `docs/BENCHMARKS.md`, `docs/adr/README.md`, `docs/engineering/REMEDIATION_MATRIX.md`, `docs/engineering/RESIDUAL_RISKS.md`. |

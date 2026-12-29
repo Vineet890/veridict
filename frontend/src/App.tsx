@@ -358,10 +358,12 @@ export default function App() {
     if (!selected) return;
     setError(null);
     try {
+      // FE-03: Stable idempotency key derived from case + decision + normalized reason (not Date.now()).
+      const stableKey = `${selected.investigation_id}-${decision}-${selected.approvals.length}-${reason.trim().toLowerCase().slice(0, 32).replace(/[^a-z0-9]+/g, "_")}`;
       await api.submitApproval(selected.investigation_id, {
         decision,
         reason,
-        idempotency_key: `${selected.investigation_id}-${decision}-${Date.now()}`,
+        idempotency_key: stableKey,
       });
       const updated = await api.getInvestigation(selected.investigation_id);
       setSelected(normalizeInvestigation(updated));
@@ -379,10 +381,11 @@ export default function App() {
     setError(null);
     try {
       for (const id of ids) {
+        const stableKey = `${id}-${decision}-bulk-${reason.trim().toLowerCase().slice(0, 32).replace(/[^a-z0-9]+/g, "_")}`;
         await api.submitApproval(id, {
           decision,
           reason,
-          idempotency_key: `${id}-${decision}-${Date.now()}`,
+          idempotency_key: stableKey,
         });
       }
       await refreshAll();

@@ -335,6 +335,7 @@ def _post_with_retries(
     max_response_bytes: int,
     response_format: dict[str, Any] | None = None,
     transport: Any | None = None,
+    deadline: float | None = None,
 ) -> tuple[str, dict[str, Any]]:
     url, api_key, allowed_hosts = _provider_config(provider)
     breaker = _get_breaker(provider)
@@ -375,13 +376,23 @@ def _post_with_retries(
 
     last_error: Exception | None = None
     for attempt in range(max_retries + 1):
+        # AI-11: Propagate single absolute deadline across attempts, timeouts, and retry sleeps.
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.05:
+                raise _ProviderAttemptError(
+                    provider, "deadline_exceeded", f"{provider} exceeded chain execution deadline"
+                )
+            effective_timeout = min(timeout_seconds, remaining)
+        else:
+            effective_timeout = timeout_seconds
         try:
             status_code, _resp_headers, raw_bytes = post_allowlisted_json(
                 url,
                 payload_bytes=payload_bytes,
                 allowed_hosts=allowed_hosts,
                 headers=req_headers,
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=effective_timeout,
                 max_bytes=max_response_bytes,
                 transport=transport,
                 check_dns=(transport is None),
@@ -401,6 +412,11 @@ def _post_with_retries(
             last_error = exc
             if attempt < max_retries:
                 backoff = (0.25 * (2**attempt)) + secrets.randbelow(101) / 1000.0
+                if deadline is not None:
+                    left = deadline - time.monotonic()
+                    if left <= 0.1:
+                        break
+                    backoff = min(backoff, max(0.0, left - 0.05))
                 time.sleep(backoff)
                 continue
             breaker.record_failure()
@@ -412,6 +428,11 @@ def _post_with_retries(
             last_error = exc
             if attempt < max_retries:
                 backoff = (0.25 * (2**attempt)) + secrets.randbelow(101) / 1000.0
+                if deadline is not None:
+                    left = deadline - time.monotonic()
+                    if left <= 0.1:
+                        break
+                    backoff = min(backoff, max(0.0, left - 0.05))
                 time.sleep(backoff)
                 continue
             breaker.record_failure()
@@ -433,6 +454,11 @@ def _post_with_retries(
             )
             if attempt < max_retries:
                 backoff = (0.25 * (2**attempt)) + secrets.randbelow(101) / 1000.0
+                if deadline is not None:
+                    left = deadline - time.monotonic()
+                    if left <= 0.1:
+                        break
+                    backoff = min(backoff, max(0.0, left - 0.05))
                 time.sleep(backoff)
                 continue
             breaker.record_failure()
@@ -551,6 +577,7 @@ def complete_response(
                     max_response_bytes=cfg.llm_max_response_bytes,
                     response_format=response_format,
                     transport=transport,
+                    deadline=deadline,
                 )
                 cassette_hit = False
         except _ProviderSkipped as skip:
