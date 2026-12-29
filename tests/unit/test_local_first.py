@@ -245,3 +245,30 @@ def test_capabilities_and_mfa_api_routes() -> None:
     # Already-enabled re-enroll fails with 409.
     again = client.post("/auth/mfa/enroll", headers=headers)
     assert again.status_code == 409
+
+    # Disable requires a valid MFA/recovery code; invalid code fails with 401.
+    bad_dis = client.post("/auth/mfa/disable", headers=headers, json={"code": "000000"})
+    assert bad_dis.status_code == 401
+    rc = enr.json()["recovery_codes"][0]
+    ok_dis = client.post("/auth/mfa/disable", headers=headers, json={"code": rc})
+    assert ok_dis.status_code == 200 and ok_dis.json()["enabled"] is False
+
+
+def test_checkpoint_sign_api_route_and_step_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VERIDICT_KEY_DIR", str(tmp_path / "keys"))
+    auth = AuthService()
+    auth.create_user(username="admin", password="StrongPass!123", role=Role.ADMIN)
+    app = create_app(
+        settings=Settings(env="test", auth_disabled_loopback_dev=False),
+        auth_service=auth,
+        investigation_service=InvestigationService(),
+    )
+    client = TestClient(app)
+    login = client.post("/auth/login", json={"username": "admin", "password": "StrongPass!123"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # Sign succeeds when MFA is not enabled.
+    cp = client.post("/audit/checkpoints/sign", headers=headers)
+    assert cp.status_code == 200
+    assert cp.json()["algorithm"] == "ed25519"
+    assert cp.json()["is_hsm_backed"] is False

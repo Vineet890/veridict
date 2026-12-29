@@ -405,3 +405,58 @@ class LocalMfaManager:
                 "mfa_verified_at": now_dt.isoformat(),
                 "auth_methods": ["pwd", "mfa"],
             }
+
+    def disable(self, user_id: str, code: str, *, now_ts: float | None = None) -> dict[str, Any]:
+        """Verify current TOTP/recovery code, then disable MFA and require re-login."""
+        self.verify(user_id, code, now_ts=now_ts)
+        if self._use_postgres:
+            from packages.db.connection import pooled_connection
+
+            with pooled_connection() as conn:
+                with conn:
+                    with conn.cursor() as cur:
+                        cur.execute("DELETE FROM user_mfa WHERE user_id = %s", (user_id,))
+                        cur.execute(
+                            "UPDATE users SET auth_version = auth_version + 1 WHERE id = %s",
+                            (user_id,),
+                        )
+                        cur.execute(
+                            "UPDATE auth_sessions SET revoked = TRUE WHERE user_id = %s",
+                            (user_id,),
+                        )
+        else:
+            with self._lock:
+                self._mem_records.pop(user_id, None)
+        return {"enabled": False, "sessions_revoked": True}
+
+    def require_step_up_if_enabled(
+        self,
+        user_id: str,
+        session_token_hash: str | None,
+        *,
+        max_age_seconds: int = 300,
+    ) -> None:
+        """If the user has MFA enabled, require fresh MFA verification on the session."""
+        st = self.status(user_id)
+        if not st.get("enabled"):
+            return
+        if not session_token_hash:
+            raise IdentityError("Recent MFA step-up authentication required")
+        now_dt = datetime.now(timezone.utc)
+        verified_at: datetime | None = None
+        if self._use_postgres:
+            from packages.db.connection import pooled_connection
+
+            with pooled_connection() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT mfa_verified_at FROM auth_sessions WHERE token_hash = %s AND user_id = %s AND revoked = FALSE",
+                    (session_token_hash, user_id),
+                )
+                row = cur.fetchone()
+                verified_at = row[0] if row else None
+        else:
+            with self._lock:
+                sess = self._mem_sessions.get(session_token_hash)
+                verified_at = sess.get("mfa_verified_at") if sess else None
+        if verified_at is None or (now_dt - verified_at).total_seconds() > max_age_seconds:
+            raise IdentityError("Recent MFA step-up authentication required")

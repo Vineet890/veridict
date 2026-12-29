@@ -300,6 +300,7 @@ export default function App() {
       let invId = submitted.result_investigation_id ?? null;
       const initialStatus = submitted.status.toLowerCase();
       if (!api.isDemoActive() && initialStatus !== "succeeded" && initialStatus !== "failed") {
+        sessionStorage.setItem("veridict-active-job-id", submitted.job_id);
         setJobStatus(`Queued job ${submitted.job_id.slice(0, 8)}…`);
         for (let attempt = 0; attempt < 60; attempt++) {
           await new Promise((r) => setTimeout(r, 1000));
@@ -308,14 +309,17 @@ export default function App() {
           setJobStatus(`Job ${st}…`);
           if (st === "succeeded" || st === "completed") {
             invId = job.result_investigation_id ?? null;
+            sessionStorage.removeItem("veridict-active-job-id");
             break;
           }
           if (st === "failed" || st === "cancelled" || st === "canceled" || st === "requires_recovery") {
+            sessionStorage.removeItem("veridict-active-job-id");
             throw new Error(job.error || `Investigation job ${st}`);
           }
         }
       }
 
+      sessionStorage.removeItem("veridict-active-job-id");
       submitKeyRef.current = null;
       setHeadline("");
       setJobStatus(null);
@@ -337,6 +341,32 @@ export default function App() {
       setSubmitting(false);
     }
   }
+
+  // FE-02: Recover in-flight durable job status after browser refresh.
+  useEffect(() => {
+    if (!actor || api.isDemoActive()) return;
+    const activeJobId = sessionStorage.getItem("veridict-active-job-id");
+    if (!activeJobId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const job = await api.getInvestigationJob(activeJobId);
+        if (cancelled) return;
+        const st = job.status.toLowerCase();
+        if (st === "succeeded" || st === "completed" || st === "failed" || st === "cancelled" || st === "canceled") {
+          sessionStorage.removeItem("veridict-active-job-id");
+          setJobStatus(null);
+        } else {
+          setJobStatus(`Resumed job ${activeJobId.slice(0, 8)} (${st})…`);
+        }
+      } catch {
+        sessionStorage.removeItem("veridict-active-job-id");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [actor]);
 
   async function handleSelect(id: string) {
     setError(null);

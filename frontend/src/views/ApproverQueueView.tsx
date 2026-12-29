@@ -3,7 +3,7 @@ import { CheckSquare, Lock, Square } from "lucide-react";
 
 import type { Actor, InvestigationRecord } from "@/api";
 import { OutcomeBadge } from "@/components/OutcomeBadge";
-import { formatDecimalMoney } from "@/lib/money";
+import { formatDecimalMoney, sumDecimalStrings } from "@/lib/money";
 import { ReasonModal } from "@/components/ReasonModal";
 import { SeverityChip, deriveSeverity } from "@/components/SeverityBar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -335,10 +335,11 @@ export function ApproverQueueView({
         }
         totalExposure={
           modal
-            ? items
-                .filter((i) => modal.ids.includes(i.investigation_id))
-                .reduce((s, i) => s + (Number.parseFloat(i.expected_loss) || 0), 0)
-                .toFixed(2)
+            ? sumDecimalStrings(
+                items
+                  .filter((i) => modal.ids.includes(i.investigation_id))
+                  .map((i) => i.expected_loss)
+              )
             : undefined
         }
         onCancel={() => setModal(null)}

@@ -109,3 +109,48 @@ def test_backtest_runs_rls_tenant_isolation() -> None:
     with pooled_connection(tenant_id="tenant-b") as conn, conn.cursor() as cur:
         cur.execute("SELECT run_id FROM backtest_runs WHERE run_id = %s", (run_id,))
         assert cur.fetchone() is None
+
+
+def test_concurrent_workers_never_double_claim_job() -> None:
+    """Simulated two-replica worker claim test against real Postgres FOR UPDATE SKIP LOCKED."""
+    import concurrent.futures
+
+    jid = f"job-mr-{uuid.uuid4().hex[:8]}"
+    tenant = f"mr-{uuid.uuid4().hex[:6]}"
+    with pooled_connection(tenant_id=tenant) as conn:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO investigation_jobs (
+                        job_id, tenant_id, owner_id, idempotency_key, status,
+                        request_json, max_attempts
+                    ) VALUES (%s, %s, 'mr-user', %s, 'QUEUED', '{}'::jsonb, 3)
+                    """,
+                    (jid, tenant, f"idem-{jid}"),
+                )
+
+    def _try_claim(worker_name: str) -> str | None:
+        with pooled_connection() as conn:
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT job_id FROM veridict_claim_next_job(%s, 30, now())",
+                        (worker_name,),
+                    )
+                    row = cur.fetchone()
+                    return str(row[0]) if row else None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_try_claim, "worker-a")
+        f2 = pool.submit(_try_claim, "worker-b")
+        claimed = [r for r in (f1.result(), f2.result()) if r == jid]
+
+    assert len(claimed) <= 1
+    with pooled_connection(tenant_id=tenant) as conn:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE investigation_jobs SET status = 'CANCELLED' WHERE job_id = %s",
+                    (jid,),
+                )

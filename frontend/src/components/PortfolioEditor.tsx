@@ -3,6 +3,12 @@ import { Plus, Save, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  formatDecimalMoney,
+  isValidPositiveDecimal,
+  multiplyDecimalStrings,
+  sumDecimalStrings,
+} from "@/lib/money";
 
 export interface PortfolioPosition {
   ticker: string;
@@ -147,20 +153,28 @@ export function PortfolioEditor({
   const [ccy, setCcy] = useState("USD");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const totalValue = useMemo(
-    () => positions.reduce((sum, p) => sum + p.quantity * p.unit_price, 0),
+  const totalValueStr = useMemo(
+    () =>
+      sumDecimalStrings(
+        positions.map((p) => multiplyDecimalStrings(p.quantity, p.unit_price, 2))
+      ),
     [positions]
   );
 
   function addPosition() {
     const clean = ticker.trim().toUpperCase();
-    const q = Number(qty);
-    const pr = Number(price);
     const c = ccy.trim().toUpperCase() || "USD";
-    if (!/^[A-Z0-9.-]{1,12}$/.test(clean) || q <= 0 || pr <= 0 || !/^[A-Z]{3}$/.test(c)) {
-      setCsvError("Enter a valid ticker, positive quantity, positive price, and 3-letter currency.");
+    if (
+      !/^[A-Z0-9.-]{1,12}$/.test(clean) ||
+      !isValidPositiveDecimal(qty) ||
+      !isValidPositiveDecimal(price) ||
+      !/^[A-Z]{3}$/.test(c)
+    ) {
+      setCsvError("Enter a valid ticker, positive quantity (<= 6 dp), positive price (<= 6 dp), and 3-letter currency.");
       return;
     }
+    const q = Number(qty);
+    const pr = Number(price);
     setCsvError(null);
     onPositionsChange([
       ...positions,
@@ -260,7 +274,7 @@ export function PortfolioEditor({
         <div className="flex flex-wrap items-center gap-2">
           <span className="micro-label">Positions ({positions.length})</span>
           <span className="mono text-[12px] text-muted-foreground">
-            Book value ${totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            Book value {formatDecimalMoney(totalValueStr)}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -386,10 +400,10 @@ export function PortfolioEditor({
                     {pos.unit_price.toFixed(2)} {pos.currency}
                   </td>
                   <td className="num text-foreground">
-                    {(pos.quantity * pos.unit_price).toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
+                    {formatDecimalMoney(
+                      multiplyDecimalStrings(pos.quantity, pos.unit_price, 2),
+                      pos.currency
+                    )}
                   </td>
                   <td className="text-right">
                     <button
