@@ -23,7 +23,8 @@ Both packages are currently at the **latest release on PyPI** with **empty
 | `PYSEC-2026-4406` | `CVE-2026-120506`, `GHSA-x24x-6cph-g679` | `orjson 3.13.0` | Transitive via `langgraph -> langgraph-sdk -> orjson` | Nested-array closing bracket buffer overflow in `orjson.dumps()`. API routes enforce `max_body_bytes` and use stdlib `json` serialization; `orjson` is only reachable indirectly through `langgraph-sdk`. | Remove ignore on next `langgraph-sdk` / `orjson` bump (`>3.13.0`) or PyPI advisory fix. |
 | `CVE-2026-137940` | `GHSA-rr9w-vmjp-9cg9` | `pillow 13.0.0` | **Dev-only** (`dependency-groups.dev`), used solely by `scripts/make_hero_gif.py` | `ImageMath` `INT32_MIN / -1` divide overflow on crafted mode-`I` TIFF. Pillow is **not installed in production Docker images** (`uv sync --frozen --no-dev`) and never processes untrusted TIFF uploads. | Remove ignore on next `pillow` bump (`>13.0.0`) or PyPI advisory fix. |
 
-### Re-Audit Cadence
-- Review this table on every dependency lockfile update and at least monthly.
+### Re-Audit Cadence & Ownership (`SEC-11`)
+- **Owner**: repository maintainer (assign team handle before multi-contributor staging rollout).
+- **Current exception review-by date**: `2027-01-31` (or immediately on any `langgraph-sdk`, `orjson`, or `pillow` lockfile bump).
 - Remove each `--ignore-vuln` flag from `.github/workflows/ci.yml` immediately once PyPI publishes a patched version.
-- Never add a blanket ignore (`--ignore-vuln` without an entry here and justification).
+- Never add a blanket ignore (`--ignore-vuln` without an entry here, owner, expiry, and justification).

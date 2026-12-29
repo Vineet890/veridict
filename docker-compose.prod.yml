@@ -43,7 +43,9 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    # OPS-04: volatile-ttl prevents evicting active TTL-backed coordination keys arbitrarily;
+    # set REDIS_PASSWORD / ACLs in multi-host production deployments (SEC-07).
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-ttl"]
     expose:
       - "6379"
     cpus: 0.5
@@ -74,7 +76,7 @@ services:
     environment:
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set owner MIGRATION_DATABASE_URL}
       DATABASE_URL: ${DATABASE_URL:?Set non-superuser runtime DATABASE_URL}
-    command: ["sh", "-c", "uv run --no-sync python -m packages.db.migrate && uv run --no-sync python scripts/provision_runtime_role.py"]
+    command: ["sh", "-c", "/app/.venv/bin/python -m packages.db.migrate && /app/.venv/bin/python scripts/provision_runtime_role.py"]
     networks:
       - backend_internal
     security_opt:
@@ -128,6 +130,47 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # OPS-02: Standalone durable PostgreSQL job worker (FOR UPDATE SKIP LOCKED + leases + fencing).
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PRELOAD_MODELS: "true"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    command: ["/app/.venv/bin/python", "-m", "services.worker.main"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      VERIDICT_ENV: production
+      HF_HOME: /app/.cache/huggingface
+      TRANSFORMERS_OFFLINE: "1"
+      DATABASE_URL: ${DATABASE_URL:?Set non-superuser runtime DATABASE_URL}
+      VERIDICT_REDIS_URL: ${VERIDICT_REDIS_URL:-redis://redis:6379}
+      VERIDICT_SESSION_SECRET: ${VERIDICT_SESSION_SECRET:?Set VERIDICT_SESSION_SECRET}
+      VERIDICT_AUDIT_SIGNING_KEY: ${VERIDICT_AUDIT_SIGNING_KEY:?Set VERIDICT_AUDIT_SIGNING_KEY}
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY}
+      VERIDICT_JOB_LEASE_SECONDS: ${VERIDICT_JOB_LEASE_SECONDS:-60}
+      VERIDICT_WORKER_POLL_SECONDS: ${VERIDICT_WORKER_POLL_SECONDS:-1.0}
+    cpus: 1.5
+    mem_limit: 1536m
+    pids_limit: 64
+    networks:
+      - backend_internal
+      - egress
 
   frontend:
     build:
