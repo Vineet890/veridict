@@ -30,6 +30,7 @@ import {
   PortfolioPosition,
   loadSavedPortfolios,
 } from "./components/PortfolioEditor";
+import { activeJobStorageKey, pollDurableJob } from "./lib/jobRecovery";
 import { Skeleton } from "./components/Skeleton";
 import { VeridictLockup } from "./components/VeridictLogo";
 import { Alert, AlertDescription } from "./components/ui/alert";
@@ -171,6 +172,23 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [jobStatus, setJobStatus] = useState<string | null>(null);
   const submitKeyRef = useRef<string | null>(null);
+  const jobAbortRef = useRef<AbortController | null>(null);
+
+  const openCompletedInvestigation = useCallback(
+    async (invId: string | null) => {
+      await refreshAll();
+      if (!invId) return;
+      const detail = await api.getInvestigation(invId).catch(() => null);
+      if (detail) {
+        setSelected(normalizeInvestigation(detail));
+        setTraceInvestigationId(invId);
+        setView("detail");
+        writeRouteHash("detail", invId);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   const refreshAll = useCallback(async () => {
     const results = await Promise.allSettled([
@@ -261,6 +279,11 @@ export default function App() {
   }
 
   async function handleLogout() {
+    jobAbortRef.current?.abort();
+    jobAbortRef.current = null;
+    if (actor) {
+      sessionStorage.removeItem(activeJobStorageKey(actor.tenant_id, actor.actor_id));
+    }
     await api.logout().catch(() => undefined);
     api.setTokens(null, null);
     api.setDemoPreview(false);
@@ -300,40 +323,34 @@ export default function App() {
       let invId = submitted.result_investigation_id ?? null;
       const initialStatus = submitted.status.toLowerCase();
       if (!api.isDemoActive() && initialStatus !== "succeeded" && initialStatus !== "failed") {
-        sessionStorage.setItem("veridict-active-job-id", submitted.job_id);
-        setJobStatus(`Queued job ${submitted.job_id.slice(0, 8)}…`);
-        for (let attempt = 0; attempt < 60; attempt++) {
-          await new Promise((r) => setTimeout(r, 1000));
-          const job = await api.getInvestigationJob(submitted.job_id);
-          const st = job.status.toLowerCase();
-          setJobStatus(`Job ${st}…`);
-          if (st === "succeeded" || st === "completed") {
-            invId = job.result_investigation_id ?? null;
-            sessionStorage.removeItem("veridict-active-job-id");
-            break;
-          }
-          if (st === "failed" || st === "cancelled" || st === "canceled" || st === "requires_recovery") {
-            sessionStorage.removeItem("veridict-active-job-id");
-            throw new Error(job.error || `Investigation job ${st}`);
-          }
-        }
+        const storageKey = actor ? activeJobStorageKey(actor.tenant_id, actor.actor_id) : null;
+        if (storageKey) sessionStorage.setItem(storageKey, submitted.job_id);
+        jobAbortRef.current?.abort();
+        const ac = new AbortController();
+        jobAbortRef.current = ac;
+        submitKeyRef.current = null;
+        setHeadline("");
+        setShowCreate(false);
+        setSubmitting(false);
+        await pollDurableJob(submitted.job_id, ac.signal, {
+          getJob: (id) => api.getInvestigationJob(id),
+          onStatus: (label) => setJobStatus(label || null),
+          onClearStored: () => {
+            if (storageKey) sessionStorage.removeItem(storageKey);
+          },
+          onComplete: async (completedId) => {
+            await openCompletedInvestigation(completedId);
+          },
+          onError: (msg) => setError(msg),
+        });
+        return;
       }
 
-      sessionStorage.removeItem("veridict-active-job-id");
       submitKeyRef.current = null;
       setHeadline("");
       setJobStatus(null);
       setShowCreate(false);
-      await refreshAll();
-      if (invId) {
-        const detail = await api.getInvestigation(invId).catch(() => null);
-        if (detail) {
-          setSelected(normalizeInvestigation(detail));
-          setTraceInvestigationId(invId);
-          setView("detail");
-          writeRouteHash("detail", invId);
-        }
-      }
+      await openCompletedInvestigation(invId);
     } catch (err) {
       setJobStatus(null);
       setError(humanError(err, "Investigation failed"));
@@ -342,31 +359,28 @@ export default function App() {
     }
   }
 
-  // FE-02: Recover in-flight durable job status after browser refresh.
+  // FE-02: Continuously recover active durable job after refresh, scoped per tenant/actor.
   useEffect(() => {
     if (!actor || api.isDemoActive()) return;
-    const activeJobId = sessionStorage.getItem("veridict-active-job-id");
+    const storageKey = activeJobStorageKey(actor.tenant_id, actor.actor_id);
+    const activeJobId = sessionStorage.getItem(storageKey);
     if (!activeJobId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const job = await api.getInvestigationJob(activeJobId);
-        if (cancelled) return;
-        const st = job.status.toLowerCase();
-        if (st === "succeeded" || st === "completed" || st === "failed" || st === "cancelled" || st === "canceled") {
-          sessionStorage.removeItem("veridict-active-job-id");
-          setJobStatus(null);
-        } else {
-          setJobStatus(`Resumed job ${activeJobId.slice(0, 8)} (${st})…`);
-        }
-      } catch {
-        sessionStorage.removeItem("veridict-active-job-id");
-      }
-    })();
+    jobAbortRef.current?.abort();
+    const ac = new AbortController();
+    jobAbortRef.current = ac;
+    void pollDurableJob(activeJobId, ac.signal, {
+      getJob: (id) => api.getInvestigationJob(id),
+      onStatus: (label) => setJobStatus(label || null),
+      onClearStored: () => sessionStorage.removeItem(storageKey),
+      onComplete: async (completedId) => {
+        await openCompletedInvestigation(completedId);
+      },
+      onError: (msg) => setError(msg),
+    });
     return () => {
-      cancelled = true;
+      ac.abort();
     };
-  }, [actor]);
+  }, [actor, openCompletedInvestigation]);
 
   async function handleSelect(id: string) {
     setError(null);

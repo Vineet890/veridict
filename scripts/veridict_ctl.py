@@ -85,9 +85,9 @@ def cmd_checkpoint_verify(key_dir: Path, file_path: Path) -> None:
     from scripts.checkpoint_tool import verify_jsonl
 
     provider = LocalFileEd25519Provider(key_dir)
-    total, invalid = verify_jsonl(provider, file_path)
-    print(json.dumps({"total": total, "invalid": invalid, "valid": invalid == 0}, indent=2))
-    if invalid > 0:
+    report = verify_jsonl(provider, file_path)
+    print(json.dumps(report, indent=2))
+    if not report["valid"]:
         raise SystemExit(1)
 
 

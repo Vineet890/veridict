@@ -6,6 +6,9 @@ __pycache__/
 .env
 *.dump
 *.sql.bak
+*.enc
+.veridict_keys/
+checkpoints*.jsonl
 node_modules/
 dist/
 frontend/node_modules/

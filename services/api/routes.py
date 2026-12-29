@@ -536,8 +536,14 @@ def create_approval(
     request: Request,
     actor: Actor = Depends(get_current_actor),
 ) -> dict:
+    from packages.core.enterprise_iam import IdentityError
+
     service = _get_service(request)
     try:
+        require_role(actor, Role.APPROVER)
+        _get_mfa(request).require_step_up_if_enabled(
+            actor.actor_id, _session_token_hash(request), role=actor.role.value
+        )
         action = service.record_approval(
             actor,
             investigation_id,
@@ -547,6 +553,8 @@ def create_approval(
             expected_version=payload.expected_version,
         )
         return action.model_dump(mode="json")
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
     except ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except PermissionError as exc:
@@ -635,7 +643,7 @@ def sign_audit_checkpoint(
     request: Request,
     actor: Actor = Depends(get_current_actor),
 ) -> dict:
-    """P0-07 local: sign current audit chain head with local Ed25519 keyring."""
+    """P0-07 local: sign current verified audit chain head with local Ed25519 keyring."""
     import os
     from pathlib import Path
 
@@ -646,15 +654,48 @@ def sign_audit_checkpoint(
     try:
         require_role(actor, Role.ADMIN)
         _get_mfa(request).require_step_up_if_enabled(
-            actor.actor_id, _session_token_hash(request)
+            actor.actor_id, _session_token_hash(request), role=actor.role.value
         )
         verdict = service.verify_audit(actor)
+        if not verdict.valid:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Refusing to sign invalid audit chain (failing sequence: {verdict.first_failing_sequence})",
+            )
         key_dir = Path(os.getenv("VERIDICT_KEY_DIR", ".veridict_keys"))
         provider = LocalFileEd25519Provider(key_dir)
         seq = int(verdict.head_sequence or verdict.record_count or 0)
         head_hash = str(verdict.head_hash or ("0" * 64))
         cp = provider.sign_checkpoint(sequence=seq, record_hash=head_hash)
-        return {**cp, "chain_valid": verdict.valid}
+        return {**cp, "chain_valid": True}
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.post("/audit/keys/rotate")
+def rotate_audit_signing_key(
+    request: Request,
+    actor: Actor = Depends(get_current_actor),
+) -> dict:
+    """P0-07 local: rotate local Ed25519 audit signing key (ADMIN + MFA step-up)."""
+    import os
+    import secrets
+    from pathlib import Path
+
+    from packages.core.enterprise_iam import IdentityError
+    from packages.core.local_ed25519 import LocalFileEd25519Provider
+
+    try:
+        require_role(actor, Role.ADMIN)
+        _get_mfa(request).require_step_up_if_enabled(
+            actor.actor_id, _session_token_hash(request), role=actor.role.value
+        )
+        key_dir = Path(os.getenv("VERIDICT_KEY_DIR", ".veridict_keys"))
+        provider = LocalFileEd25519Provider(key_dir)
+        new_id = f"local-ed25519-{secrets.token_hex(4)}"
+        return provider.rotate_key(new_id)
     except IdentityError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except PermissionError as exc:
@@ -735,7 +776,13 @@ def create_policy(
     actor: Actor = Depends(get_current_actor),
 ) -> dict:
     service = _get_service(request)
+    from packages.core.enterprise_iam import IdentityError
+
     try:
+        require_role(actor, Role.ADMIN)
+        _get_mfa(request).require_step_up_if_enabled(
+            actor.actor_id, _session_token_hash(request), role=actor.role.value
+        )
         policy = PolicyVersion(
             version=payload.version,
             author=actor.actor_id,
@@ -748,6 +795,8 @@ def create_policy(
         )
         saved = service.register_policy(actor, policy)
         return saved.model_dump(mode="json")
+    except IdentityError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
     except ValueError as exc:
@@ -791,7 +840,7 @@ def decide_policy_proposal(
 
     try:
         _get_mfa(request).require_step_up_if_enabled(
-            actor.actor_id, _session_token_hash(request)
+            actor.actor_id, _session_token_hash(request), role=actor.role.value
         )
         return service.approve_policy_change(
             actor,

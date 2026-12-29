@@ -272,3 +272,73 @@ def test_checkpoint_sign_api_route_and_step_up(tmp_path: Path, monkeypatch: pyte
     assert cp.status_code == 200
     assert cp.json()["algorithm"] == "ed25519"
     assert cp.json()["is_hsm_backed"] is False
+
+    # Enforce privileged MFA policy: unenrolled admin is BLOCKED on privileged ops.
+    monkeypatch.setenv("VERIDICT_REQUIRE_PRIVILEGED_MFA", "true")
+    assert client.post("/audit/checkpoints/sign", headers=headers).status_code == 401
+    assert client.post("/audit/keys/rotate", headers=headers).status_code == 401
+    assert (
+        client.post(
+            "/policies",
+            headers=headers,
+            json={"version": "v9.9.9"},
+        ).status_code
+        == 401
+    )
+
+    # Enroll & confirm MFA -> fresh step-up succeeds on privileged ops!
+    enr = client.post("/auth/mfa/enroll", headers=headers)
+    assert enr.status_code == 200
+    code = TotpMfaService().current_code(enr.json()["secret_b32"])
+    assert client.post("/auth/mfa/confirm", headers=headers, json={"code": code}).status_code == 200
+    assert client.post("/audit/checkpoints/sign", headers=headers).status_code == 200
+    rot = client.post("/audit/keys/rotate", headers=headers)
+    assert rot.status_code == 200 and rot.json()["status"] == "ACTIVE"
+
+
+def test_checkpoint_refuses_invalid_chain_and_detects_history_anomalies(tmp_path: Path) -> None:
+    from scripts.checkpoint_tool import verify_jsonl
+
+    # Empty JSONL must be rejected.
+    provider = LocalFileEd25519Provider(tmp_path / "keys")
+    empty_file = tmp_path / "empty.jsonl"
+    empty_file.write_text("", encoding="utf-8")
+    assert verify_jsonl(provider, empty_file)["valid"] is False
+
+    # Out-of-order sequences and conflicting duplicate sequences must be rejected.
+    cp1 = provider.sign_checkpoint(sequence=10, record_hash="h10")
+    cp2 = provider.sign_checkpoint(sequence=11, record_hash="h11")
+    cp1_dup = provider.sign_checkpoint(sequence=10, record_hash="h10-conflict")
+
+    oo = tmp_path / "oo.jsonl"
+    oo.write_text(json.dumps(cp2) + "\n" + json.dumps(cp1) + "\n", encoding="utf-8")
+    assert verify_jsonl(provider, oo)["valid"] is False
+
+    dup = tmp_path / "dup.jsonl"
+    dup.write_text(json.dumps(cp1) + "\n" + json.dumps(cp1_dup) + "\n", encoding="utf-8")
+    assert verify_jsonl(provider, dup)["valid"] is False
+
+    # Missing trusted anchor detects truncation.
+    ok_file = tmp_path / "ok.jsonl"
+    ok_file.write_text(json.dumps(cp1) + "\n", encoding="utf-8")
+    assert verify_jsonl(provider, ok_file, trusted_sequence=10, trusted_hash="h10")["valid"] is True
+    assert verify_jsonl(provider, ok_file, trusted_sequence=11, trusted_hash="h11")["valid"] is False
+
+    # API must refuse to sign an invalid audit chain (HTTP 409).
+    svc = InvestigationService()
+    svc.audit_log.append({"k": "v"}, actor_type="user", actor_id="a", event_type="test.ev")
+    # Tamper record payload hash directly in memory log.
+    svc.audit_log._records[0].record_hash = "tampered-hash"  # noqa: SLF001
+    auth = AuthService()
+    auth.create_user(username="adm", password="StrongPass!123", role=Role.ADMIN)
+    app = create_app(
+        settings=Settings(env="test", auth_disabled_loopback_dev=False),
+        auth_service=auth,
+        investigation_service=svc,
+    )
+    client = TestClient(app)
+    hdrs = {
+        "Authorization": f"Bearer {client.post('/auth/login', json={'username': 'adm', 'password': 'StrongPass!123'}).json()['access_token']}"
+    }
+    bad_sign = client.post("/audit/checkpoints/sign", headers=hdrs)
+    assert bad_sign.status_code == 409
