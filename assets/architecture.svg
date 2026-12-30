@@ -1,198 +1,222 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 600" width="1120" height="600" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title desc">
   <title id="title">VERIDICT System Architecture</title>
-  <desc id="desc">Local-first agentic AI financial risk investigation architecture with untrusted LLM boundary, hybrid RAG on PostgreSQL pgvector, standalone worker, deterministic Decimal verification, human approval gate, and tamper-evident audit ledger.</desc>
+  <desc id="desc">Clean layered architecture of VERIDICT showing Client &amp; API, Durable Worker, Bounded LangGraph Pipeline with untrusted LLM boundary, Human Governance &amp; Audit, and PostgreSQL/Redis/Public Evidence Sources.</desc>
 
   <defs>
     <style>
-      .bg { fill: #f8f9fb; }
-      .panel { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; }
-      .panel-accent { fill: #ffffff; stroke: #111827; stroke-width: 1.75; }
-      .panel-muted { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.25; stroke-dasharray: 5 4; }
-      .zone-trust { fill: #fef2f2; fill-opacity: 0.45; stroke: #b91c1c; stroke-width: 1.4; stroke-dasharray: 7 5; }
-      .zone-gov { fill: #f0fdf4; fill-opacity: 0.55; stroke: #15803d; stroke-width: 1.4; }
-      .zone-data { fill: #f1f5f9; fill-opacity: 0.7; stroke: #cbd5e1; stroke-width: 1.2; }
-      .arrow { stroke: #334155; stroke-width: 1.6; fill: none; marker-end: url(#head); }
-      .arrow-opt { stroke: #64748b; stroke-width: 1.3; stroke-dasharray: 5 4; fill: none; marker-end: url(#head-muted); }
-      .arrow-sec { stroke: #15803d; stroke-width: 1.6; fill: none; marker-end: url(#head-green); }
-      .h1 { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #0f172a; letter-spacing: -0.01em; }
-      .sub { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #475569; }
-      .zone-lbl { font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; fill: #475569; }
-      .zone-lbl-red { font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; fill: #991b1b; }
-      .zone-lbl-green { font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; fill: #166534; }
-      .t { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #0f172a; }
-      .m { font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #475569; }
-      .pill { fill: #0f172a; }
-      .pill-txt { font: 600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #ffffff; letter-spacing: 0.05em; }
-      .pill-opt { fill: #e2e8f0; }
-      .pill-opt-txt { font: 600 9px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #475569; letter-spacing: 0.04em; }
+      .canvas   { fill: #ffffff; }
+      .frame    { fill: none; stroke: #e2e8f0; stroke-width: 1.5; }
+      .band     { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.25; }
+      .band-red { fill: #fef2f2; fill-opacity: 0.65; stroke: #dc2626; stroke-width: 1.4; stroke-dasharray: 6 4; }
+      .band-grn { fill: #f0fdf4; fill-opacity: 0.65; stroke: #16a34a; stroke-width: 1.4; }
+      .card     { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.4; }
+      .card-ink { fill: #0f172a; stroke: #0f172a; stroke-width: 1.4; }
+      .card-opt { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.3; stroke-dasharray: 5 4; }
+      .divider  { stroke: #e2e8f0; stroke-width: 1; }
+
+      .arr      { fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#mk-slate); }
+      .arr-grn  { fill: none; stroke: #15803d; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#mk-green); }
+      .arr-opt  { fill: none; stroke: #64748b; stroke-width: 1.4; stroke-dasharray: 5 4; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#mk-muted); }
+
+      .hdr      { font: 700 21px "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif; fill: #0f172a; }
+      .hdr-sub  { font: 400 13px "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif; fill: #475569; }
+      .z-lbl    { font: 700 10.5px Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: 0.08em; fill: #475569; }
+      .z-red    { font: 700 10px Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: 0.06em; fill: #b91c1c; }
+      .z-grn    { font: 700 10.5px Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: 0.08em; fill: #15803d; }
+
+      .t        { font: 600 14px "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif; fill: #0f172a; }
+      .t-inv    { font: 600 14px "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif; fill: #ffffff; }
+      .m        { font: 400 11.5px Consolas, "SFMono-Regular", Menlo, monospace; fill: #475569; }
+      .m-inv    { font: 400 11.5px Consolas, "SFMono-Regular", Menlo, monospace; fill: #cbd5e1; }
+      .m-sm     { font: 400 10.5px Consolas, "SFMono-Regular", Menlo, monospace; fill: #64748b; }
+      .badge    { font: 700 9.5px Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: 0.06em; fill: #ffffff; }
+      .badge-g  { font: 700 9.5px Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: 0.05em; fill: #475569; }
     </style>
-    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+
+    <marker id="mk-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/>
     </marker>
-    <marker id="head-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    <marker id="mk-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#15803d"/>
     </marker>
-    <marker id="head-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    <marker id="mk-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b"/>
     </marker>
   </defs>
 
-  <!-- Canvas -->
-  <rect class="bg" width="1120" height="600" rx="12"/>
-  <rect x="0.75" y="0.75" width="1118.5" height="598.5" rx="12" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>
+  <!-- Outer background -->
+  <rect class="canvas" width="1280" height="720" rx="14"/>
+  <rect class="frame" x="1" y="1" width="1278" height="718" rx="14"/>
 
   <!-- Header -->
-  <text x="36" y="40" class="h1">VERIDICT — Local-First Investigation Architecture</text>
-  <text x="36" y="59" class="sub">Models interpret untrusted text only. Deterministic code owns financial math, verification, policy evaluation, and auditability.</text>
-  <line x1="36" y1="74" x2="1084" y2="74" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="40" y="42" class="hdr">VERIDICT — System Architecture</text>
+  <text x="40" y="64" class="hdr-sub">Local-first agentic risk investigation platform. Models interpret untrusted text; deterministic code owns math, verification, policy, and audit.</text>
+  <line class="divider" x1="40" y1="82" x2="1240" y2="82"/>
 
-  <!-- Column 1: Client & API -->
-  <rect x="36" y="96" width="212" height="318" rx="10" class="zone-data"/>
-  <text x="50" y="116" class="zone-lbl">DELIVERY &amp; CONTROL API</text>
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <!-- ROW 1: CLIENT / API / WORKER (y = 104 .. 230)                           -->
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <rect x="40" y="102" width="1200" height="122" rx="10" class="band"/>
+  <text x="58" y="124" class="z-lbl">1 · ENTRY, CONTROL PLANE &amp; DURABLE EXECUTION</text>
 
-  <rect x="52" y="132" width="180" height="72" rx="8" class="panel-accent"/>
-  <text x="66" y="156" class="t">React 19 Dashboard</text>
-  <text x="66" y="174" class="m">Vite · Tailwind v4 · BigInt $</text>
-  <text x="66" y="190" class="m">Job recovery · Live SSE</text>
+  <!-- React 19 UI -->
+  <rect x="58" y="138" width="250" height="70" rx="8" class="card-ink"/>
+  <text x="76" y="164" class="t-inv">React 19 Dashboard</text>
+  <text x="76" y="183" class="m-inv">Vite · Tailwind v4 · SSE</text>
+  <text x="76" y="198" class="m-inv">BigInt $ · Job recovery</text>
 
-  <rect x="52" y="228" width="180" height="84" rx="8" class="panel"/>
-  <text x="66" y="252" class="t">FastAPI Control Plane</text>
-  <text x="66" y="270" class="m">Argon2id · Cookie + CSRF</text>
-  <text x="66" y="286" class="m">TOTP MFA · Step-up · RBAC</text>
-  <text x="66" y="302" class="m">veridict_runtime (no DDL)</text>
+  <!-- FastAPI -->
+  <rect x="366" y="138" width="286" height="70" rx="8" class="card"/>
+  <text x="384" y="164" class="t">FastAPI Control Plane</text>
+  <text x="384" y="183" class="m">Argon2id · HttpOnly + CSRF</text>
+  <text x="384" y="198" class="m">TOTP MFA · Step-up · RBAC</text>
 
-  <rect x="52" y="336" width="180" height="62" rx="8" class="panel"/>
-  <text x="66" y="360" class="t">Standalone Worker</text>
-  <text x="66" y="378" class="m">SKIP LOCKED · Leases</text>
-  <text x="66" y="392" class="m">Fencing tokens · Retries</text>
+  <!-- Worker -->
+  <rect x="710" y="138" width="268" height="70" rx="8" class="card"/>
+  <text x="728" y="164" class="t">Standalone Job Worker</text>
+  <text x="728" y="183" class="m">FOR UPDATE SKIP LOCKED</text>
+  <text x="728" y="198" class="m">Leases · Fencing tokens</text>
 
-  <!-- Optional MCP box below -->
-  <rect x="36" y="432" width="212" height="68" rx="8" class="panel-muted"/>
-  <text x="52" y="458" class="t">Stdio MCP Server</text>
-  <text x="52" y="476" class="m">Read-oriented · viewer default</text>
-  <text x="52" y="490" class="m">approver/admin forbidden</text>
+  <!-- MCP -->
+  <rect x="1032" y="138" width="190" height="70" rx="8" class="card-opt"/>
+  <text x="1048" y="164" class="t">Stdio MCP Server</text>
+  <text x="1048" y="183" class="m">Read-oriented</text>
+  <text x="1048" y="198" class="m">viewer default</text>
 
-  <!-- Column 2: Bounded LangGraph Pipeline -->
-  <rect x="282" y="96" width="510" height="318" rx="10" class="panel"/>
-  <text x="298" y="116" class="zone-lbl">BOUNDED LANGGRAPH INVESTIGATION WORKFLOW</text>
+  <!-- Row 1 horizontal arrows -->
+  <line x1="308" y1="173" x2="364" y2="173" class="arr"/>
+  <line x1="652" y1="173" x2="708" y2="173" class="arr"/>
+  <text x="319" y="165" class="m-sm">HTTPS</text>
+  <text x="665" y="165" class="m-sm">queue</text>
 
-  <!-- Scout -->
-  <rect x="300" y="136" width="144" height="106" rx="8" class="panel"/>
-  <rect x="312" y="148" width="46" height="18" rx="4" class="pill"/>
-  <text x="320" y="160" class="pill-txt">SCOUT</text>
-  <text x="312" y="186" class="t">Entity &amp; RAG</text>
-  <text x="312" y="204" class="m">Issuer resolution</text>
-  <text x="312" y="219" class="m">Hybrid RRF (k=60)</text>
-  <text x="312" y="234" class="m">No-evidence abstain</text>
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <!-- ROW 2: BOUNDED LANGGRAPH PIPELINE (left) + GOVERNANCE (right)           -->
+  <!-- y = 258 .. 518                                                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
 
-  <!-- Quant (UNTRUSTED MODEL BOUNDARY) -->
-  <rect x="466" y="128" width="154" height="122" rx="8" class="zone-trust"/>
-  <text x="478" y="144" class="zone-lbl-red">UNTRUSTED TEXT ONLY</text>
-  <rect x="476" y="152" width="134" height="88" rx="6" class="panel"/>
-  <text x="488" y="174" class="t">Quant (LLM)</text>
-  <text x="488" y="192" class="m">No portfolio access</text>
-  <text x="488" y="207" class="m">No tools / no approve</text>
-  <text x="488" y="222" class="m">Strict JSON schema</text>
+  <!-- Left container: LangGraph Pipeline (x=40..842) -->
+  <rect x="40" y="260" width="802" height="256" rx="10" class="band"/>
+  <text x="58" y="282" class="z-lbl">2 · BOUNDED LANGGRAPH PIPELINE (Scout → Quant → Critic)</text>
 
-  <!-- Critic -->
-  <rect x="640" y="136" width="136" height="106" rx="8" class="panel"/>
-  <rect x="652" y="148" width="48" height="18" rx="4" class="pill"/>
-  <text x="660" y="160" class="pill-txt">CRITIC</text>
-  <text x="652" y="186" class="t">Verify &amp; Math</text>
-  <text x="652" y="204" class="m">Citation allowlist</text>
-  <text x="652" y="219" class="m">Claim contradictions</text>
-  <text x="652" y="234" class="m">Decimal ROUND_HALF_EVEN</text>
+  <!-- SCOUT -->
+  <rect x="58" y="302" width="218" height="114" rx="8" class="card"/>
+  <rect x="74" y="315" width="52" height="19" rx="4" fill="#0f172a"/>
+  <text x="84" y="328" class="badge">SCOUT</text>
+  <text x="74" y="355" class="t">Entity &amp; Hybrid RAG</text>
+  <text x="74" y="375" class="m">Issuer resolution</text>
+  <text x="74" y="391" class="m">pgvector + FTS (RRF k=60)</text>
+  <text x="74" y="407" class="m">Missing filing → abstain</text>
 
-  <!-- Optional Reranker & Advisory screen strip -->
-  <rect x="300" y="274" width="144" height="58" rx="6" class="panel-muted"/>
-  <rect x="312" y="283" width="44" height="15" rx="3" class="pill-opt"/>
-  <text x="319" y="294" class="pill-opt-txt">OPT-IN</text>
-  <text x="312" y="313" class="m">Cross-Encoder Rerank</text>
-  <text x="312" y="326" class="m">Off by default</text>
+  <!-- QUANT (Untrusted Model Boundary) -->
+  <rect x="314" y="294" width="236" height="130" rx="9" class="band-red"/>
+  <text x="330" y="311" class="z-red">UNTRUSTED TEXT BOUNDARY</text>
+  <rect x="326" y="319" width="212" height="94" rx="7" class="card"/>
+  <rect x="340" y="331" width="52" height="19" rx="4" fill="#b91c1c"/>
+  <text x="349" y="344" class="badge">QUANT</text>
+  <text x="340" y="369" class="t">LLM Assessment</text>
+  <text x="340" y="388" class="m">No portfolio · No tools</text>
+  <text x="340" y="403" class="m">Strict JSON schema</text>
 
-  <rect x="466" y="274" width="154" height="58" rx="6" class="panel"/>
-  <text x="478" y="296" class="t">Local / Optional LLM</text>
-  <text x="478" y="313" class="m">llama.cpp Qwen 1.5B CPU</text>
-  <text x="478" y="326" class="m">Groq / OpenRouter opt.</text>
+  <!-- CRITIC -->
+  <rect x="588" y="302" width="236" height="114" rx="8" class="card"/>
+  <rect x="604" y="315" width="56" height="19" rx="4" fill="#0f172a"/>
+  <text x="614" y="328" class="badge">CRITIC</text>
+  <text x="604" y="355" class="t">Verify &amp; Decimal Math</text>
+  <text x="604" y="375" class="m">Citation allowlist</text>
+  <text x="604" y="391" class="m">Contradiction checks</text>
+  <text x="604" y="407" class="m">Decimal ROUND_HALF_EVEN</text>
 
-  <rect x="640" y="274" width="136" height="58" rx="6" class="panel-muted"/>
-  <text x="652" y="296" class="t">Advisory Screen</text>
-  <text x="652" y="313" class="m">NFKC + base64 + rules</text>
-  <text x="652" y="326" class="m">Containment primary</text>
+  <!-- Pipeline step arrows -->
+  <line x1="276" y1="359" x2="312" y2="359" class="arr"/>
+  <line x1="550" y1="359" x2="586" y2="359" class="arr"/>
 
-  <!-- Exact Replay bar -->
-  <rect x="300" y="352" width="476" height="46" rx="6" class="zone-data"/>
-  <text x="316" y="373" class="t">Immutable Execution Manifest &amp; Exact Replay</text>
-  <text x="316" y="388" class="m">Model revision · Prompt version · Evidence hashes · Policy flags · Zero LLM call on exact replay</text>
+  <!-- Sub-strip inside LangGraph (y = 442 .. 498) -->
+  <!-- Opt-in Reranker -->
+  <rect x="58" y="444" width="218" height="54" rx="7" class="card-opt"/>
+  <rect x="72" y="454" width="46" height="15" rx="3" fill="#e2e8f0"/>
+  <text x="79" y="465" class="badge-g">OPT-IN</text>
+  <text x="126" y="466" class="m-sm">Cross-Encoder Rerank</text>
+  <text x="72" y="486" class="m">Off by default (RRF wins)</text>
 
-  <!-- Column 3: Governance & Human Gate -->
-  <rect x="826" y="96" width="258" height="318" rx="10" class="zone-gov"/>
-  <text x="842" y="116" class="zone-lbl-green">GOVERNANCE &amp; AUDIT</text>
+  <!-- Local / Optional Remote LLM -->
+  <rect x="314" y="444" width="236" height="54" rx="7" class="card"/>
+  <text x="330" y="466" class="t">Local / Optional LLM</text>
+  <text x="330" y="486" class="m">llama.cpp Qwen 1.5B · Groq opt.</text>
 
-  <rect x="842" y="136" width="226" height="78" rx="8" class="panel"/>
-  <text x="856" y="160" class="t">Versioned Policy Engine</text>
-  <text x="856" y="178" class="m">Dual-control proposals</text>
-  <text x="856" y="194" class="m">Escalates conflicts &amp; abstain</text>
-  <text x="856" y="207" class="m">Never auto-approves</text>
+  <!-- Advisory Screen -->
+  <rect x="588" y="444" width="236" height="54" rx="7" class="card-opt"/>
+  <text x="604" y="466" class="t">Advisory Injection Screen</text>
+  <text x="604" y="486" class="m">NFKC + base64 + rules (not sole)</text>
 
-  <rect x="842" y="232" width="226" height="78" rx="8" class="panel-accent"/>
-  <text x="856" y="256" class="t">Human Approver Gate</text>
-  <text x="856" y="274" class="m">Maker / checker SoD</text>
-  <text x="856" y="290" class="m">Optimistic lock (HTTP 409)</text>
-  <text x="856" y="303" class="m">TOTP step-up required</text>
+  <!-- Vertical connectors to sub-strip -->
+  <line x1="167" y1="416" x2="167" y2="442" class="arr-opt"/>
+  <line x1="432" y1="424" x2="432" y2="442" class="arr-opt"/>
+  <line x1="706" y1="416" x2="706" y2="442" class="arr-opt"/>
 
-  <rect x="842" y="328" width="226" height="70" rx="8" class="panel"/>
-  <text x="856" y="352" class="t">Append-Only Audit Ledger</text>
-  <text x="856" y="370" class="m">SHA-256 hash chain + triggers</text>
-  <text x="856" y="386" class="m">Local Ed25519 checkpoints</text>
+  <!-- Worker → SCOUT connector routed cleanly in left outer gutter (zero label overlap) -->
+  <path d="M 844 208 L 844 240 L 20 240 L 20 359 L 56 359" class="arr"/>
 
-  <!-- Bottom Row: Data Layer -->
-  <rect x="282" y="432" width="802" height="128" rx="10" class="zone-data"/>
-  <text x="298" y="452" class="zone-lbl">PERSISTENCE &amp; PRIMARY PUBLIC SOURCES (ZERO PAID INFRASTRUCTURE REQUIRED)</text>
+  <!-- Right container: Human Governance & Audit (x=876..1240) -->
+  <rect x="876" y="260" width="364" height="256" rx="10" class="band-grn"/>
+  <text x="894" y="282" class="z-grn">3 · GOVERNANCE &amp; AUDIT LEDGER</text>
 
-  <rect x="300" y="468" width="256" height="76" rx="8" class="panel"/>
-  <text x="314" y="492" class="t">PostgreSQL 17 + pgvector</text>
-  <text x="314" y="510" class="m">Fail-closed RLS · FTS + Vectors</text>
-  <text x="314" y="526" class="m">Durable jobs · Outbox · MFA · Audit</text>
+  <rect x="894" y="298" width="328" height="60" rx="8" class="card"/>
+  <text x="912" y="323" class="t">Versioned Policy Engine</text>
+  <text x="912" y="343" class="m">Dual-control · Never auto-approves</text>
 
-  <rect x="576" y="468" width="168" height="76" rx="8" class="panel"/>
-  <text x="590" y="492" class="t">Redis 7</text>
-  <text x="590" y="510" class="m">Fail-open cache</text>
-  <text x="590" y="526" class="m">Optional rate limits</text>
+  <rect x="894" y="370" width="328" height="60" rx="8" class="card-ink"/>
+  <text x="912" y="395" class="t-inv">Human Approver Gate</text>
+  <text x="912" y="415" class="m-inv">Maker/checker SoD · Lock 409 · MFA</text>
 
-  <rect x="764" y="468" width="304" height="76" rx="8" class="panel"/>
-  <text x="778" y="492" class="t">Primary Evidence Corpus</text>
-  <text x="778" y="510" class="m">SEC EDGAR 10-K Item 1A (810 chunks, 8 issuers)</text>
-  <text x="778" y="526" class="m">Fed Press RSS · SEC 8-K Atom (SHA-256 hashed)</text>
+  <rect x="894" y="442" width="328" height="60" rx="8" class="card"/>
+  <text x="912" y="467" class="t">Audit Ledger &amp; Exact Replay</text>
+  <text x="912" y="487" class="m">SHA-256 chain · Ed25519 · 0-LLM replay</text>
 
-  <!-- Legend -->
-  <rect x="36" y="520" width="212" height="40" rx="6" class="panel"/>
-  <line x1="48" y1="535" x2="72" y2="535" class="arrow"/>
-  <text x="78" y="539" class="m">Default path</text>
-  <line x1="148" y1="535" x2="172" y2="535" class="arrow-opt"/>
-  <text x="178" y="539" class="m">Optional</text>
-  <line x1="48" y1="550" x2="72" y2="550" class="arrow-sec"/>
-  <text x="78" y="554" class="m">Governance gate</text>
+  <!-- Critic → Policy → Human → Audit -->
+  <path d="M 824 328 L 892 328" class="arr-grn"/>
+  <line x1="1058" y1="358" x2="1058" y2="368" class="arr-grn"/>
+  <line x1="1058" y1="430" x2="1058" y2="440" class="arr-grn"/>
 
-  <!-- Arrows -->
-  <line x1="142" y1="204" x2="142" y2="226" class="arrow"/>
-  <line x1="142" y1="312" x2="142" y2="334" class="arrow"/>
-  <path d="M 232 367 L 266 367 L 266 189 L 298 189" class="arrow"/>
-  <line x1="444" y1="189" x2="464" y2="189" class="arrow"/>
-  <line x1="620" y1="189" x2="638" y2="189" class="arrow"/>
-  <line x1="776" y1="189" x2="840" y2="189" class="arrow-sec"/>
-  <line x1="955" y1="214" x2="955" y2="230" class="arrow-sec"/>
-  <line x1="955" y1="310" x2="955" y2="326" class="arrow-sec"/>
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <!-- ROW 3: PERSISTENCE & PUBLIC SOURCES (y = 548 .. 668)                    -->
+  <!-- ═══════════════════════════════════════════════════════════════════════ -->
+  <rect x="40" y="548" width="1200" height="118" rx="10" class="band"/>
+  <text x="58" y="569" class="z-lbl">4 · PERSISTENCE &amp; EVIDENCE</text>
 
-  <!-- Optional Reranker & LLM connections -->
-  <line x1="372" y1="242" x2="372" y2="272" class="arrow-opt"/>
-  <line x1="543" y1="250" x2="543" y2="272" class="arrow-opt"/>
-  <line x1="708" y1="242" x2="708" y2="272" class="arrow-opt"/>
+  <!-- PostgreSQL -->
+  <rect x="58" y="582" width="440" height="58" rx="8" class="card"/>
+  <text x="76" y="606" class="t">PostgreSQL 17 + pgvector</text>
+  <text x="76" y="626" class="m">Fail-closed RLS · Vectors + FTS · Jobs · Outbox · MFA · Audit</text>
 
-  <!-- Persistence connections -->
-  <path d="M 232 284 L 254 284 L 254 506 L 298 506" class="arrow"/>
-  <path d="M 372 398 L 372 466" class="arrow"/>
-  <line x1="660" y1="468" x2="660" y2="414" class="arrow-opt"/>
-  <line x1="764" y1="506" x2="558" y2="506" class="arrow"/>
-  <path d="M 955 398 L 955 466" class="arrow-sec"/>
+  <!-- Redis -->
+  <rect x="526" y="582" width="276" height="58" rx="8" class="card"/>
+  <text x="544" y="606" class="t">Redis 7</text>
+  <text x="544" y="626" class="m">Fail-open cache · Opt. rate limits</text>
+
+  <!-- SEC EDGAR + RSS -->
+  <rect x="830" y="582" width="392" height="58" rx="8" class="card"/>
+  <text x="848" y="606" class="t">Primary Evidence Corpus</text>
+  <text x="848" y="626" class="m">SEC EDGAR 10-K (810 chunks) · Fed RSS · 8-K Atom</text>
+
+  <!-- Clean non-overlapping connectors to Data Row -->
+  <!-- Pipeline → PostgreSQL -->
+  <line x1="278" y1="516" x2="278" y2="580" class="arr"/>
+  <!-- Pipeline → Redis (optional cache/rate-limit) -->
+  <line x1="664" y1="516" x2="664" y2="580" class="arr-opt"/>
+  <!-- Audit Ledger → PostgreSQL (persists audit chain in Postgres, NOT SEC corpus!) -->
+  <path d="M 1058 516 L 1058 534 L 440 534 L 440 580" class="arr-grn"/>
+  <!-- Primary Evidence Corpus → PostgreSQL (ingested chunks) -->
+  <path d="M 830 626 L 816 626 L 816 654 L 460 654 L 460 642" class="arr"/>
+
+  <!-- Legend bar -->
+  <line x1="40" y1="690" x2="72" y2="690" class="arr"/>
+  <text x="80" y="694" class="m-sm">Default runtime path</text>
+
+  <line x1="248" y1="690" x2="280" y2="690" class="arr-opt"/>
+  <text x="288" y="694" class="m-sm">Optional / opt-in</text>
+
+  <line x1="440" y1="690" x2="472" y2="690" class="arr-grn"/>
+  <text x="480" y="694" class="m-sm">Governance &amp; audit path</text>
+
+  <text x="1240" y="694" text-anchor="end" class="m-sm">veridict_runtime: non-superuser, non-BYPASSRLS · external KMS/OIDC/WORM optional</text>
 </svg>
