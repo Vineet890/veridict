@@ -13,6 +13,7 @@
 | **CI offline tests & cassette eval** | **Fixture / cassette** | CI seeds `tests/fixtures/edgar_ci_corpus.json` (real exported SEC 10-K excerpts) into a blank Postgres DB and runs all `search`, `ingest`, `reranker`, and `vector` tests with zero live EDGAR/RSS calls. Cassette eval gate replays recorded fixtures. |
 | **Live eval lane (`docs/eval_report.live.md`)** | **Real retrieval + real LLM** | Committed report from `scripts/run_live_eval.py`: runs non-adversarial golden cases against live pgvector hybrid search (using real SEC chunk IDs from `data/live_golden_evidence.json`) and live Groq (`openai/gpt-oss-20b`), scoring `Recall@3`, `MRR`, `impact_range_accuracy` (`M of N assessed`), and `impact_mae_vs_mid` against the constant `0.05` baseline (`0.0400`). |
 | **Dashboard "Enter Platform" preview** | **Demo** | Client-side sample fixtures; zero `/api/events` network calls. |
+| **Offline local AI evaluation** | **Real SEC retrieval + CPU model in a PostgreSQL clone** | [Local AI report](eval_report.local_ai.md). `Qwen2.5-1.5B-Instruct` (`Q4_K_M`, Apache-2.0) via loopback `llama.cpp` (`b13812`, MIT), no cassette or remote AI provider. Key disclosures: **25.42% Recall@3**, **75.00% Hit@3**, **20/20** valid JSON, **24/24** exact replays, **3/16** passing deterministic grounding, **1.93 GiB (`1,977 MiB`)** combined peak RSS, **123** candidates awaiting human review. Experimental NLI & injection classifiers are **excluded from defaults**. Local-first portfolio readiness only (not independently certified financial production). |
 
 ## 2. Intended Use and Out-of-Scope
 
@@ -31,6 +32,7 @@
 - **Directional impact, not calibrated**: `impact_fraction` is a directional qualitative signal for human review — on frozen `held_out` (`N=24`), `severity-v1.0` MAE (`0.0180` across `5 of 5` assessed cases) did not beat the naive constant `0.05` baseline (`0.0134`). The product's value is retrieval + citation + entity/abstention discipline + tamper-evident audit + human approval gate.
 - **No-evidence abstention**: A supported issuer with zero indexed filings (e.g., `NKE` before ingestion) deterministically returns `ABSTAIN` (`severity_source="abstain:no-evidence"`) without calling the LLM.
 - **Cross-company guard**: Fallback search never drops the issuer filter for company-specific headlines, preventing another company's filing from being attached as evidence.
+- **New classifier results**: The pretrained NLI model reduced false accepts on 18 provisional SEC pairs but underperformed on the regression benchmark. The injection classifier flagged half the legitimate SEC passages in a small separate sample. Both remain benchmark-only. Severity method, version, applicability and raw impact fraction are captured in the execution manifest; historical records replay without loading models or recomputing the calibration.
 
 ## 4. Live Eval Lane Results (2026-12-27, Committed in `docs/eval_report.live.md`)
 

@@ -422,6 +422,7 @@ class InvestigationService:
             "request_hash": report.request_hash,
             "response_hash": report.response_hash,
             "resolution_status": report.resolution_status,
+            "severity_calibration": report.severity_calibration,
             "drop_fraction": report.drop_fraction,
             "model_abstained": report.drop_fraction is None,
             "abstain_reason_code": abstain_reason_code,

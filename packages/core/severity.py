@@ -80,6 +80,7 @@ class SeverityJudgment(BaseModel):
     injection_suspected: bool = False
     request_hash: str | None = None
     response_hash: str | None = None
+    structured_response_valid: bool | None = None
 
     @field_validator("drop_fraction", "assessment_confidence")
     @classmethod
@@ -195,6 +196,7 @@ def judge_severity(
     gateway_fallback = False
     gateway_fallback_reason: str | None = None
     chain_path: tuple[str, ...] = ()
+    resp_hash: str | None = None
 
     try:
         if complete is not _DEFAULT_COMPLETE:
@@ -260,6 +262,7 @@ def judge_severity(
                     fallback_used=gateway_fallback,
                     fallback_reason=gateway_fallback_reason,
                     invalid_citations=bad_refs,
+                    structured_response_valid=True,
                     request_hash=req_hash,
                     response_hash=resp_hash,
                 )
@@ -280,6 +283,7 @@ def judge_severity(
                 assessment_confidence=assessment.assessment_confidence,
                 evidence_refs=assessment.evidence_refs,
                 uncertainties=assessment.uncertainties,
+                structured_response_valid=True,
                 abstain=assessment.abstain,
                 abstain_reason=assessment.abstain_reason,
                 fallback_used=gateway_fallback,
@@ -309,6 +313,7 @@ def judge_severity(
                 fallback_used=gateway_fallback,
                 fallback_reason=gateway_fallback_reason,
                 invalid_citations=bad_refs,
+                structured_response_valid=True,
                 request_hash=req_hash,
                 response_hash=resp_hash,
             )
@@ -326,6 +331,7 @@ def judge_severity(
             provider=provider_name,
             model=model_name,
             risk_category=legacy.risk_category,
+            structured_response_valid=True,
             evidence_refs=legacy.evidence_refs,
             abstain=legacy.abstain,
             abstain_reason=legacy.abstain_reason,
@@ -350,4 +356,6 @@ def judge_severity(
             fallback_used=True,
             fallback_reason=type(exc).__name__,
             request_hash=req_hash,
+            response_hash=resp_hash,
+            structured_response_valid=False if resp_hash is not None else None,
         )

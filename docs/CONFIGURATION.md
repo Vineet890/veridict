@@ -23,8 +23,15 @@ Copy `.env.example` to `.env` before starting locally. Never commit `.env` or re
 | `VERIDICT_CORS_ORIGINS` | `http://127.0.0.1:5173,http://localhost:5173` | Wildcard `*` forbidden. |
 
 ## Retrieval, AI & Ingestion
+
+For offline inference, select `VERIDICT_LLM_PROVIDER_CHAIN=llama_cpp` (or `ollama`) and set `VERIDICT_LOCAL_LLM_URL` to a loopback origin. A single-provider chain excludes both cloud providers and cassettes. `VERIDICT_SEVERITY_METHOD=llm_raw` is the release default; `global_median` is an opt-in hypothetical scenario prior for eligible model assessments. See the [local benchmark](eval_report.local_ai.md) for measured tradeoffs and the CPU profile.
 | Variable | Default | Notes |
 |---|---|---|
+| `VERIDICT_LLAMA_DIR` | `%LOCALAPPDATA%\veridict\llama-b13812` | Stable directory for optional local `llama-server.exe` binary (never a temp folder). |
+| `VERIDICT_LOCAL_LLM_URL` | *(unset)* | Optional loopback-only `llama.cpp` / `ollama` endpoint (e.g., `http://127.0.0.1:11435`). |
+| `VERIDICT_LOCAL_LLM_MODEL` | `veridict-local` | Model alias served by local `llama-server`. |
+| `VERIDICT_REQUIRE_PRIVILEGED_MFA` | `true` in `production` (`false` in dev unless set) | Enforces TOTP MFA enrollment + recent step-up on `approver`/`admin` privileged routes. |
+| `VERIDICT_USE_RERANKER` | `false` | Opt-in cross-encoder reranking (`ms-marco-MiniLM-L-6-v2`); disabled by default after tune ablation. |
 | `GROQ_API_KEY` | *(unset)* | Optional for offline tests or client-side demo UI. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Primary model ID. |
 | `VERIDICT_LLM_PROVIDER_CHAIN` | `cassette,groq,openrouter` | Must be `cassette` in eval mode; forbidden in `production`. |

@@ -15,6 +15,8 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from packages.core.abstention import classify_eligibility
+from packages.core.claim_verify import verify_assessment_claims
 from packages.core.config import DEMO_DISCLAIMER, get_settings
 from packages.core.context import assemble_context
 from packages.core.contracts import (
@@ -30,6 +32,7 @@ from packages.core.policy import DEFAULT_POLICY, evaluate_policy
 from packages.core.portfolio import Portfolio, compute_consequence, stress_test
 from packages.core.retrieve import retrieve_evidence
 from packages.core.severity import SeverityJudgment, judge_severity
+from packages.core.severity_calibration import TUNE_GLOBAL_MEDIAN, severity_configuration
 from packages.core import tracing
 from packages.core.injection import detect_instruction_override
 
@@ -46,9 +49,12 @@ class InvestigationState(TypedDict, total=False):
     citations: list[Any]
     retrieval_failed: bool
     judgment: SeverityJudgment | None
+    severity_calibration: dict[str, Any]
     calculation: CalculationRun | None
     policy: PolicyVersion | None
     policy_evaluation: PolicyEvaluation | None
+    claim_verification: dict[str, Any] | None
+    eligibility_reason: str | None
     outcome: WorkflowOutcome
     drop_fraction: float | None
     expected_loss: Decimal
@@ -204,6 +210,7 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
     llm_calls = int(state.get("llm_call_count", 0))
 
     judgment = state.get("judgment")
+    supplied_judgment = judgment is not None
     if judgment is None:
         evidence_hits = state.get("evidence") or []
         resolution = state.get("resolution")
@@ -264,6 +271,25 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
                     ]
                     judgment = judge_severity(event.headline, evidence=texts)
 
+    method = get_settings().severity_method
+    calibration: dict[str, Any] = {
+        **severity_configuration(method),
+        "applied": False,
+        "raw_impact_fraction": judgment.drop_fraction,
+    }
+    if (
+        method == "global_median" and not supplied_judgment
+        and judgment.drop_fraction is not None and not judgment.abstain
+        and judgment.structured_response_valid
+        and judgment.provider != "cassette" and not judgment.fallback_used
+        and judgment.evidence_refs and not judgment.invalid_citations
+        and not judgment.injection_suspected
+        and state.get("resolution") is not None
+        and state["resolution"].status == ResolutionStatus.RESOLVED
+    ):
+        judgment = judgment.model_copy(update={"drop_fraction": float(TUNE_GLOBAL_MEDIAN)})
+        calibration["applied"] = True
+
     price_snaps = state.get("price_snapshots")
     fx_snaps = state.get("fx_snapshots") or []
 
@@ -307,6 +333,7 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
 
     return {
         "judgment": judgment,
+        "severity_calibration": calibration,
         "calculation": calc,
         "drop_fraction": judgment.drop_fraction,
         "expected_loss": expected_loss,
@@ -328,6 +355,43 @@ def _critic_agent_impl(state: InvestigationState) -> dict:
     resolution = state.get("resolution")
     calc = state.get("calculation")
     evidence = state.get("evidence") or []
+    citations = state.get("citations") or []
+
+    # AI-04: Hybrid deterministic + semantic claim verification in Critic stage.
+    ev_map: dict[str, str] = {}
+    for idx, item in enumerate(evidence, start=1):
+        ev_id = (
+            citations[idx - 1].evidence_id
+            if idx - 1 < len(citations) and hasattr(citations[idx - 1], "evidence_id")
+            else f"ev_{idx:02d}"
+        )
+        ev_map[ev_id] = str(item.get("content") or "")
+
+    claim_ver: dict[str, Any] | None = None
+    if judgment is not None and not judgment.abstain and judgment.reason:
+        claim_ver = verify_assessment_claims(
+            judgment.reason,
+            list(judgment.evidence_refs or []),
+            ev_map,
+            invalid_refs=list(judgment.invalid_citations or []),
+            use_semantic=False,
+        )
+
+    source_conflict = detect_source_conflict(evidence) or (
+        claim_ver is not None and claim_ver.get("overall_status") == "CONTRADICTED"
+    )
+    elig_reason = classify_eligibility(
+        resolution_status=(
+            resolution.status.value if resolution is not None else ResolutionStatus.RESOLVED.value
+        ),
+        evidence_count=len(evidence),
+        source_conflict=source_conflict,
+        injection_suspected=bool(judgment.injection_suspected) if judgment else False,
+        fallback_reason=judgment.fallback_reason if judgment else None,
+        model_abstained=bool(judgment.abstain) if judgment else True,
+        invalid_citations=bool(judgment.invalid_citations) if judgment else False,
+        claim_status=str(claim_ver.get("overall_status")) if claim_ver else None,
+    )
 
     evaluation = evaluate_policy(
         policy=policy,
@@ -343,7 +407,7 @@ def _critic_agent_impl(state: InvestigationState) -> dict:
         fallback_used=bool(judgment.fallback_used) if judgment else False,
         fallback_reason=judgment.fallback_reason if judgment else None,
         injection_suspected=bool(judgment.injection_suspected) if judgment else False,
-        source_conflict=detect_source_conflict(evidence),
+        source_conflict=source_conflict,
         calculation=calc,
         retrieval_failed=bool(state.get("retrieval_failed", False)),
     )
@@ -372,6 +436,8 @@ def _critic_agent_impl(state: InvestigationState) -> dict:
 
     return {
         "policy_evaluation": evaluation,
+        "claim_verification": claim_ver,
+        "eligibility_reason": elig_reason,
         "outcome": evaluation.outcome,
         "final_report": report,
         "step_count": step,

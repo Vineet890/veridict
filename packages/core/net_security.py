@@ -175,7 +175,8 @@ def _request_once_pinned(
     if client is not None or transport is not None:
         owns = client is None
         http_client = client or httpx.Client(
-            timeout=timeout_seconds, follow_redirects=False, transport=transport
+            timeout=timeout_seconds, follow_redirects=False, transport=transport,
+            trust_env=False,
         )
         try:
             with http_client.stream(
@@ -185,7 +186,12 @@ def _request_once_pinned(
                 if response.status_code in {301, 302, 303, 307, 308}:
                     return response.status_code, resp_headers, b""
                 if response.status_code >= 400:
-                    return response.status_code, resp_headers, response.read()[:max_bytes]
+                    preview = bytearray()
+                    for chunk in response.iter_bytes():
+                        preview.extend(chunk[:max_bytes - len(preview)])
+                        if len(preview) >= max_bytes:
+                            break
+                    return response.status_code, resp_headers, bytes(preview)
                 declared = resp_headers.get("content-length")
                 if declared and declared.isdigit() and int(declared) > max_bytes:
                     raise ValueError(
@@ -295,6 +301,49 @@ def fetch_allowlisted_bytes(
         return body, current, resp_headers
 
     raise UnsafeURLError(f"Exceeded maximum redirects ({max_redirects})")
+
+
+def loopback_origin(url: str) -> str:
+    """Accept only a configured loopback origin; resolve localhost without DNS."""
+    if not url or any(ch.isspace() or ord(ch) < 32 for ch in url):
+        raise UnsafeURLError("Invalid local inference origin")
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise UnsafeURLError("Invalid local inference origin") from exc
+    hosts = {"localhost": "127.0.0.1", "127.0.0.1": "127.0.0.1", "::1": "[::1]"}
+    host = hosts.get(parsed.hostname or "")
+    if (
+        parsed.scheme not in {"http", "https"} or host is None
+        or parsed.username is not None or parsed.password is not None
+        or parsed.path not in {"", "/"} or parsed.params or parsed.query or parsed.fragment
+        or port == 0
+    ):
+        raise UnsafeURLError("Local inference requires a loopback origin")
+    return f"{parsed.scheme}://{host}" + (f":{port}" if port is not None else "")
+
+
+def post_loopback_chat_json(
+    origin: str,
+    *,
+    payload_bytes: bytes,
+    headers: dict[str, str],
+    timeout_seconds: float,
+    max_bytes: int,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[int, dict[str, str], bytes]:
+    endpoint = f"{loopback_origin(origin)}/v1/chat/completions"
+    with httpx.Client(
+        timeout=timeout_seconds, follow_redirects=False, trust_env=False, transport=transport
+    ) as client:
+        status, response_headers, body = _request_once_pinned(
+            "POST", endpoint, None, headers=headers, content=payload_bytes,
+            timeout_seconds=timeout_seconds, max_bytes=max_bytes, client=client,
+        )
+    if 300 <= status < 400:
+        raise UnsafeURLError("Refusing redirect from local inference")
+    return status, response_headers, body
 
 
 def post_allowlisted_json(

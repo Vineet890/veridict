@@ -11,6 +11,7 @@ import json
 import os
 import secrets
 import threading
+from urllib.parse import urlparse
 import time
 from collections import deque
 from collections.abc import Callable
@@ -27,7 +28,9 @@ from packages.core import tracing
 from packages.core.net_security import (
     UnsafeURLError,
     fetch_allowlisted_bytes,
+    loopback_origin,
     post_allowlisted_json,
+    post_loopback_chat_json,
     validate_outbound_url,
 )
 
@@ -218,6 +221,8 @@ def _emit_audit(entry: dict[str, Any]) -> None:
 
 
 OPENROUTER_ALLOWED_HOSTS = frozenset({"openrouter.ai"})
+LOCAL_PROVIDERS = frozenset({"ollama", "llama_cpp"})
+_LOCAL_INFERENCE_SLOT = threading.Lock()
 
 
 def _openai_compat_config(
@@ -256,6 +261,20 @@ def _provider_config(provider: str) -> tuple[str, str, frozenset[str]]:
         if not api_key:
             raise _ProviderSkipped(provider, "GROQ_API_KEY is not set")
         return GROQ_URL, api_key, GROQ_ALLOWED_HOSTS
+    if provider in LOCAL_PROVIDERS:
+        base_url = (os.getenv("VERIDICT_LOCAL_LLM_URL") or "").strip().rstrip("/")
+        if not base_url:
+            raise _ProviderSkipped(provider, "VERIDICT_LOCAL_LLM_URL is not set")
+        try:
+            origin = loopback_origin(base_url)
+        except UnsafeURLError as exc:
+            raise _ProviderAttemptError(
+                provider, "policy_blocked", "Local inference requires a loopback origin"
+            ) from exc
+        return (
+            f"{origin}/v1/chat/completions", f"{provider}-local",
+            frozenset({urlparse(origin).hostname or ""}),
+        )
     if provider == "openrouter":
         return _openai_compat_config(
             provider,
@@ -294,6 +313,10 @@ def _provider_config(provider: str) -> tuple[str, str, frozenset[str]]:
 
 
 def _provider_model(provider: str, cfg: Any, explicit_model: str | None) -> str:
+    if provider == "ollama":
+        return os.getenv("OLLAMA_MODEL", "qwen2.5:3b-instruct").strip() or "qwen2.5:3b-instruct"
+    if provider == "llama_cpp":
+        return os.getenv("VERIDICT_LOCAL_LLM_MODEL", "veridict-local").strip() or "veridict-local"
     if provider == "openrouter":
         return (
             os.getenv("LLM_PROVIDER_OPENROUTER_MODEL", "").strip()
@@ -387,6 +410,8 @@ def _post_with_retries(
     }
     if response_format:
         body["response_format"] = response_format
+    elif provider in LOCAL_PROVIDERS:
+        body["response_format"] = {"type": "json_object"}
 
     payload_bytes = json.dumps(body).encode("utf-8")
     req_headers = {
@@ -407,16 +432,27 @@ def _post_with_retries(
         else:
             effective_timeout = timeout_seconds
         try:
-            status_code, _resp_headers, raw_bytes = post_allowlisted_json(
-                url,
-                payload_bytes=payload_bytes,
-                allowed_hosts=allowed_hosts,
-                headers=req_headers,
-                timeout_seconds=effective_timeout,
-                max_bytes=max_response_bytes,
-                transport=transport,
-                check_dns=(transport is None),
-            )
+            if provider in LOCAL_PROVIDERS:
+                queued_at = time.monotonic()
+                if not _LOCAL_INFERENCE_SLOT.acquire(timeout=effective_timeout):
+                    raise _ProviderAttemptError(provider, "deadline_exceeded", "Local inference slot busy")
+                try:
+                    time_left = effective_timeout - (time.monotonic() - queued_at)
+                    if time_left <= 0:
+                        raise _ProviderAttemptError(provider, "deadline_exceeded", "Local inference slot busy")
+                    status_code, _resp_headers, raw_bytes = post_loopback_chat_json(
+                        url.removesuffix("/v1/chat/completions"),
+                        payload_bytes=payload_bytes, headers=req_headers,
+                        timeout_seconds=time_left, max_bytes=max_response_bytes, transport=transport,
+                    )
+                finally:
+                    _LOCAL_INFERENCE_SLOT.release()
+            else:
+                status_code, _resp_headers, raw_bytes = post_allowlisted_json(
+                    url, payload_bytes=payload_bytes, allowed_hosts=allowed_hosts,
+                    headers=req_headers, timeout_seconds=effective_timeout,
+                    max_bytes=max_response_bytes, transport=transport, check_dns=(transport is None),
+                )
         except UnsafeURLError as exc:
             # Never retry SSRF/allowlist/redirect violations and never forward credentials.
             breaker.record_failure()

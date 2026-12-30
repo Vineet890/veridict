@@ -5,6 +5,14 @@ All notable changes to VERIDICT are documented in this file. Versioning follows 
 ## [Unreleased] — `feat/final-production-readiness`
 
 ### Added
+- Final AI optimization & evaluation suite (`finalai.md`):
+  - Deterministic grounded financial query expansion (`packages/core/query_expand.py`, opt-in after tune ablation showed dilution).
+  - Weighted RRF (`vector_weight`, `lexical_weight`, `rrf_k`) & Jaccard near-duplicate suppression in `packages/db/search.py`.
+  - Hybrid deterministic + semantic claim verifier (`packages/core/claim_verify.py`: invalid citation, negation flip, percentage/year/currency/issuer contradiction checks + optional `bge-small` cosine) wired into LangGraph Critic (`packages/core/agents.py`).
+  - Structured 10-state assessment eligibility/abstention taxonomy (`packages/core/abstention.py`).
+  - Deterministic severity baseline & shrinkage calibration (`packages/core/severity_calibration.py`) proving `tune_global_median` (`MAE=0.0103`, `N=16`) beats both `constant_0.05` (`0.0134`) and zero-shot `llm_v1.0` (`0.0180`, `5` assessed).
+  - Optional loopback-only `ollama` local LLM provider adapter in `packages/core/llm.py` (`VERIDICT_LOCAL_LLM_URL`, SSRF-guarded to loopback; skips cleanly when unconfigured).
+  - Committed 36-case deterministic claim-verification benchmark (`data/claim_verification_benchmark.json`), reproducible multi-mode runner (`scripts/ai_benchmark.py`), and `tests/unit/test_ai_optimization.py` (`7/7` passed).
 - Local-first completion controls (`finalspecremaining.md`):
   - Deployment profiles (`packages/core/profiles.py`: `local` default, `self_hosted` optional, `enterprise_cloud` fail-closed without fallback) and secret-free `GET /system/capabilities`.
   - Additive migration `0014_local_mfa_and_backtest.sql` (`user_mfa`, `auth_sessions.mfa_verified_at` / `auth_methods`, RLS-protected `backtest_runs`).
