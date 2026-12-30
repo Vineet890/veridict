@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Moon, RefreshCw, Sun } from "lucide-react";
+import { ArrowRight, ExternalLink, Moon, RefreshCw, Sun } from "lucide-react";
 
+import { SOURCE_REPO_URL } from "@/api";
 import { FlowDiagram } from "@/components/FlowDiagram";
 import { OutcomeBadge } from "@/components/OutcomeBadge";
 import { SeverityChip, deriveSeverity } from "@/components/SeverityBar";
@@ -14,6 +15,7 @@ interface Props {
   onToggleTheme: () => void;
   onEnterDemo: () => void;
   onSignIn: () => void;
+  demoMode?: boolean;
 }
 
 type WindowTab = "queue" | "case" | "approvals";
@@ -52,7 +54,9 @@ export function LandingView({
   onToggleTheme,
   onEnterDemo,
   onSignIn,
+  demoMode = false,
 }: Props) {
+  const primaryLabel = demoMode ? "Launch Interactive Demo" : "Enter Platform";
   const [tab, setTab] = useState<WindowTab>("queue");
   const [activeNav, setActiveNav] = useState<string>("");
   const [verifiedIdx, setVerifiedIdx] = useState<number>(DEMO_CHAIN_BLOCKS.length - 1);
@@ -95,9 +99,16 @@ export function LandingView({
       {/* Opaque, mathematically balanced 3-column header */}
       <header className="sticky top-0 z-40 h-[72px] border-b border-border bg-background">
         <div className="mx-auto grid h-full max-w-[1260px] grid-cols-[1fr_auto] items-center gap-6 px-6 md:grid-cols-[1fr_auto_1fr] lg:px-10">
-          <a href="#top" className="w-fit shrink-0">
-            <VeridictLockup size={24} />
-          </a>
+          <div className="flex w-fit shrink-0 items-center gap-3">
+            <a href="#top" className="w-fit shrink-0">
+              <VeridictLockup size={24} />
+            </a>
+            {demoMode && (
+              <span className="hidden rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 text-[11px] font-medium tracking-[0.01em] text-muted-foreground sm:inline-flex">
+                Interactive Demo
+              </span>
+            )}
+          </div>
 
           <nav className="hidden items-center justify-center gap-9 text-[13.5px] text-muted-foreground md:flex">
             {[
@@ -126,14 +137,26 @@ export function LandingView({
             >
               {theme === "dark" ? <Sun /> : <Moon />}
             </Button>
-            <button
-              onClick={onSignIn}
-              className="hidden cursor-pointer whitespace-nowrap px-2.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground motion-micro sm:inline-flex"
-            >
-              Sign in
-            </button>
+            {demoMode ? (
+              <a
+                href={SOURCE_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hidden items-center gap-1.5 whitespace-nowrap px-2.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground motion-micro sm:inline-flex"
+              >
+                View Source
+                <ExternalLink className="size-3.5" />
+              </a>
+            ) : (
+              <button
+                onClick={onSignIn}
+                className="hidden cursor-pointer whitespace-nowrap px-2.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground motion-micro sm:inline-flex"
+              >
+                Sign in
+              </button>
+            )}
             <Button size="default" onClick={onEnterDemo} className="whitespace-nowrap">
-              Enter Platform
+              {primaryLabel}
             </Button>
           </div>
         </div>
@@ -144,6 +167,13 @@ export function LandingView({
         <section className="mx-auto max-w-[1260px] px-6 pb-20 pt-16 sm:pt-24 lg:px-10 lg:pb-28">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-6">
+              {demoMode && (
+                <div className="hero-rise hero-rise-1 mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1 text-[12px] font-medium text-muted-foreground sm:hidden">
+                  <span className="size-1.5 rounded-full bg-signal" />
+                  Interactive Demo
+                </div>
+              )}
+
               <h1 className="hero-rise hero-rise-1 font-display text-[48px] leading-[1.0] tracking-[-0.025em] text-foreground sm:text-[64px] lg:text-[74px]">
                 Clarity where risk demands proof
               </h1>
@@ -155,13 +185,30 @@ export function LandingView({
 
               <div className="hero-rise hero-rise-3 mt-9 flex flex-wrap items-center gap-3">
                 <Button size="lg" onClick={onEnterDemo} className="h-11 px-7">
-                  Enter Platform
+                  {primaryLabel}
                   <ArrowRight className="size-4" />
                 </Button>
-                <Button variant="outline" size="lg" onClick={onSignIn} className="h-11 px-7">
-                  Sign in
-                </Button>
+                {demoMode ? (
+                  <Button variant="outline" size="lg" className="h-11 px-7" asChild>
+                    <a href={SOURCE_REPO_URL} target="_blank" rel="noreferrer">
+                      View Source
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="lg" onClick={onSignIn} className="h-11 px-7">
+                    Sign in
+                  </Button>
+                )}
               </div>
+
+              {demoMode && (
+                <p className="hero-rise hero-rise-3 mt-5 max-w-[48ch] text-[13px] leading-[1.55] text-muted-foreground">
+                  Explore VERIDICT using sample financial data. The full AI
+                  investigation engine and backend are available in the source
+                  repository.
+                </p>
+              )}
             </div>
 
             {/* Frameless, continuously animated abstract flow diagram */}
@@ -173,7 +220,14 @@ export function LandingView({
           {/* Single restrained showcase window (zero nested boxes inside) */}
           <div className="hero-window-enter showcase-window mt-24 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-secondary/50 px-6 py-3.5">
-              <VeridictLockup size={18} />
+              <div className="flex items-center gap-2.5">
+                <VeridictLockup size={18} />
+                {demoMode && (
+                  <span className="rounded-[4px] border border-border bg-card px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                    Sample data
+                  </span>
+                )}
+              </div>
 
               <div className="flex items-center gap-1 overflow-x-auto">
                 {(
@@ -470,12 +524,21 @@ export function LandingView({
             </h2>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-3.5">
               <Button size="lg" onClick={onEnterDemo} className="h-11 px-8">
-                Enter Platform
+                {primaryLabel}
                 <ArrowRight className="size-4" />
               </Button>
-              <Button variant="outline" size="lg" onClick={onSignIn} className="h-11 px-8">
-                Sign in
-              </Button>
+              {demoMode ? (
+                <Button variant="outline" size="lg" className="h-11 px-8" asChild>
+                  <a href={SOURCE_REPO_URL} target="_blank" rel="noreferrer">
+                    View Source
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </Button>
+              ) : (
+                <Button variant="outline" size="lg" onClick={onSignIn} className="h-11 px-8">
+                  Sign in
+                </Button>
+              )}
             </div>
           </Reveal>
         </section>
@@ -488,9 +551,21 @@ export function LandingView({
             <a href="#principles" className="hover:text-foreground">Principles</a>
             <a href="#verification" className="hover:text-foreground">Verification</a>
             <a href="#security" className="hover:text-foreground">Security</a>
-            <button onClick={onSignIn} className="cursor-pointer hover:text-foreground">
-              Sign in
-            </button>
+            {demoMode ? (
+              <a
+                href={SOURCE_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 hover:text-foreground"
+              >
+                View Source
+                <ExternalLink className="size-3" />
+              </a>
+            ) : (
+              <button onClick={onSignIn} className="cursor-pointer hover:text-foreground">
+                Sign in
+              </button>
+            )}
           </div>
         </div>
         <div className="border-t border-border px-6 py-4 lg:px-10">

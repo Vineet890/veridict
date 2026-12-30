@@ -219,6 +219,7 @@ export function InvestigationsView({
           <p className="mt-2 text-[13px] text-muted-foreground">
             {filtered.length} of {totalCount} records · Policy{" "}
             {status?.active_policy_version ?? "v1.2.0"}
+            {api.isDemoActive() && " · Simulated sample data (no live AI model)"}
           </p>
         </div>
 
@@ -392,6 +393,11 @@ export function InvestigationsView({
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                           <span className="mono">{item.investigation_id}</span>
+                          {(item.used_fixture_data || api.isDemoActive()) && (
+                            <span className="rounded-[4px] border border-border bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              Simulated
+                            </span>
+                          )}
                           {item.policy_flags.slice(0, 1).map((f) => (
                             <FlagBadge key={f} label={f} />
                           ))}

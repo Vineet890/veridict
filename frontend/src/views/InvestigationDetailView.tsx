@@ -108,6 +108,11 @@ export function InvestigationDetailView({
           <div className="flex flex-wrap items-center gap-2">
             <SeverityChip code={sev} showLabel />
             <OutcomeBadge outcome={inv.outcome} />
+            {(inv.used_fixture_data || api.isDemoActive()) && (
+              <Badge variant="outline" className="text-muted-foreground">
+                Simulated assessment
+              </Badge>
+            )}
             {inv.affected_tickers.map((t) => (
               <Badge key={t} variant="outline" className="mono">
                 {t}
@@ -174,7 +179,9 @@ export function InvestigationDetailView({
             </>
           )}
           <div className="mt-1 text-[11px] text-muted-foreground">
-            Directional estimate (not calibrated) · Historical 10-K disclosures are not live event evidence · Prices: {inv.price_source_label || (inv.used_fixture_data ? "demo fixture" : "user-provided (not market data)")}
+            {inv.used_fixture_data || api.isDemoActive()
+              ? "Simulated estimate from sample data (not a live AI assessment) · Prices: demo fixture"
+              : `Directional estimate (not calibrated) · Historical 10-K disclosures are not live event evidence · Prices: ${inv.price_source_label || "user-provided (not market data)"}`}
           </div>
         </div>
         <div className="border-t border-border p-5 md:border-l md:border-t-0">

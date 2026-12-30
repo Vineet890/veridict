@@ -17,8 +17,10 @@ import {
 import {
   Actor,
   AuditVerification,
+  BUILD_DEMO_MODE,
   CostSummary,
   InvestigationRecord,
+  SOURCE_REPO_URL,
   SystemStatus,
   api,
   normalizeInvestigation,
@@ -127,6 +129,43 @@ function useTheme(): ["light" | "dark", () => void] {
     return () => window.cancelAnimationFrame(raf);
   }, [theme]);
   return [theme, () => setTheme((t) => (t === "dark" ? "light" : "dark"))];
+}
+
+const AUTH_ROUTE_SEGMENTS = new Set(["login", "signin", "sign-in", "auth", "register", "signup", "sign-up"]);
+
+function extractRoutePath(): string {
+  const hash = window.location.hash;
+  if (hash && hash.startsWith("#/")) {
+    return hash.slice(1);
+  }
+  const pathname = window.location.pathname;
+  if (pathname && pathname !== "/") {
+    return pathname;
+  }
+  return "";
+}
+
+function isAuthRoute(routePath: string): boolean {
+  const clean = routePath.replace(/^\/+/, "").split(/[/?#]/)[0].toLowerCase();
+  return AUTH_ROUTE_SEGMENTS.has(clean);
+}
+
+function parseWorkspaceRoute(routePath: string): {
+  view: View;
+  caseId?: string;
+} | null {
+  const clean = routePath.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!clean) return null;
+  if (clean === "investigations") return { view: "list" };
+  if (clean === "approvals") return { view: "queue" };
+  if (clean === "audit") return { view: "system" };
+  if (clean.startsWith("cases/")) {
+    const parts = clean.slice("cases/".length).split("/");
+    const id = decodeURIComponent(parts[0] || "");
+    if (!id) return null;
+    return { view: parts[1] === "trace" ? "trace" : "detail", caseId: id };
+  }
+  return null;
 }
 
 function writeRouteHash(view: View, caseId?: string | null) {
@@ -292,28 +331,51 @@ export default function App() {
 
   // Keep view synced with URL hash for refresh & back/forward navigation
   useEffect(() => {
-    if (!actor) return;
-    function syncFromHash() {
-      const h = window.location.hash;
-      if (h === "#/approvals") setView("queue");
-      else if (h === "#/audit") setView("system");
-      else if (h.startsWith("#/cases/")) {
-        const parts = h.replace("#/cases/", "").split("/");
-        const id = decodeURIComponent(parts[0] || "");
-        if (!id) return;
-        const found = items.find((i) => i.investigation_id === id);
+    function syncFromLocation() {
+      const routePath = extractRoutePath();
+      if (BUILD_DEMO_MODE && isAuthRoute(routePath)) {
+        window.history.replaceState(null, "", "/");
+        setPublicView("landing");
+        return;
+      }
+      if (!actor) return;
+      const parsed = parseWorkspaceRoute(routePath);
+      if (!parsed) {
+        if (window.location.hash === "") setView("list");
+        return;
+      }
+      if (parsed.caseId) {
+        const found = items.find((i) => i.investigation_id === parsed.caseId);
         if (found) {
           setSelected(found);
-          setTraceInvestigationId(id);
-          setView(parts[1] === "trace" ? "trace" : "detail");
+          setTraceInvestigationId(parsed.caseId);
+          setView(parsed.view);
         }
-      } else if (h === "#/investigations" || h === "") {
-        setView("list");
+      } else {
+        setView(parsed.view);
       }
     }
-    window.addEventListener("hashchange", syncFromHash);
-    return () => window.removeEventListener("hashchange", syncFromHash);
+    syncFromLocation();
+    window.addEventListener("hashchange", syncFromLocation);
+    return () => window.removeEventListener("hashchange", syncFromLocation);
   }, [actor, items]);
+
+  // In standalone demo builds, handle direct deep-links and block unavailable auth routes on load.
+  useEffect(() => {
+    if (!BUILD_DEMO_MODE) return;
+    const routePath = extractRoutePath();
+    if (isAuthRoute(routePath)) {
+      window.history.replaceState(null, "", "/");
+      setPublicView("landing");
+      return;
+    }
+    const parsed = parseWorkspaceRoute(routePath);
+    if (!parsed) return;
+    void (async () => {
+      await handleEnterDemo(parsed);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleLogin(username: string, password: string) {
     setError(null);
@@ -330,23 +392,39 @@ export default function App() {
     }
   }
 
-  async function handleEnterDemo() {
+  async function handleEnterDemo(initialRoute?: { view: View; caseId?: string } | null) {
     setError(null);
     api.setDemoPreview(true);
     const res = await api.login("sample", "sample");
     api.setTokens(res.access_token ?? null, res.csrf_token);
     setActor(res.actor);
-    setView("list");
+    const targetView = initialRoute?.view ?? "list";
+    setView(targetView);
+    if (initialRoute?.caseId) {
+      const detail = await api.getInvestigation(initialRoute.caseId).catch(() => null);
+      if (detail) {
+        setSelected(normalizeInvestigation(detail));
+        setTraceInvestigationId(initialRoute.caseId);
+        writeRouteHash(targetView, initialRoute.caseId);
+      } else {
+        setView("list");
+        writeRouteHash("list");
+      }
+    } else if (!initialRoute) {
+      writeRouteHash("list");
+    }
     await refreshAll();
   }
 
   async function handleLogout() {
     jobAbortRef.current?.abort();
     jobAbortRef.current = null;
-    if (actor) {
+    if (actor && !BUILD_DEMO_MODE) {
       sessionStorage.removeItem(activeJobStorageKey(actor.tenant_id, actor.actor_id));
     }
-    await api.logout().catch(() => undefined);
+    if (!BUILD_DEMO_MODE) {
+      await api.logout().catch(() => undefined);
+    }
     api.setTokens(null, null);
     api.setDemoPreview(false);
     setActor(null);
@@ -359,6 +437,9 @@ export default function App() {
     setView("list");
     setMobileNavOpen(false);
     setPublicView("landing");
+    if (window.location.hash || window.location.pathname !== "/") {
+      window.history.replaceState(null, "", "/");
+    }
   }
 
   async function handleCreateInvestigation(e: FormEvent) {
@@ -505,18 +586,20 @@ export default function App() {
   }
 
   if (!actor) {
-    if (publicView === "landing") {
+    if (BUILD_DEMO_MODE || publicView === "landing") {
       return (
         <ErrorBoundary>
           <Suspense fallback={<ViewFallback />}>
             <LandingView
               theme={theme}
               onToggleTheme={toggleTheme}
-              onEnterDemo={handleEnterDemo}
+              onEnterDemo={() => void handleEnterDemo()}
               onSignIn={() => {
+                if (BUILD_DEMO_MODE) return;
                 setError(null);
                 setPublicView("signin");
               }}
+              demoMode={BUILD_DEMO_MODE}
             />
           </Suspense>
         </ErrorBoundary>
@@ -529,7 +612,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={toggleTheme}
             onBackToLanding={() => setPublicView("landing")}
-            onEnterDemo={handleEnterDemo}
+            onEnterDemo={() => void handleEnterDemo()}
             onLogin={handleLogin}
             error={error}
           />
@@ -596,6 +679,18 @@ export default function App() {
           <ExternalLink className="size-4 shrink-0" />
           <span className="truncate">Public Site</span>
         </button>
+
+        {BUILD_DEMO_MODE && (
+          <a
+            href={SOURCE_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="nav-item"
+          >
+            <ExternalLink className="size-4 shrink-0" />
+            <span className="truncate">View Source</span>
+          </a>
+        )}
       </nav>
 
       <div className="border-t border-border p-4">
@@ -608,19 +703,21 @@ export default function App() {
               {actor.username || actor.actor_id}
             </div>
             <div className="truncate text-[11px] capitalize text-muted-foreground">
-              {actor.role}
+              {BUILD_DEMO_MODE ? `Interactive Demo · ${actor.role}` : actor.role}
             </div>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-3 w-full justify-start px-2"
-          onClick={handleLogout}
-        >
-          <LogOut className="size-3.5" />
-          Sign out
-        </Button>
+        {!BUILD_DEMO_MODE && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mt-3 w-full justify-start px-2"
+            onClick={handleLogout}
+          >
+            <LogOut className="size-3.5" />
+            Sign out
+          </Button>
+        )}
       </div>
     </>
   );
@@ -725,8 +822,8 @@ export default function App() {
               </kbd>
             </button>
             {sampleMode && (
-              <span className="hidden rounded-[5px] bg-secondary px-2 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
-                Sample data
+              <span className="hidden items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex">
+                {BUILD_DEMO_MODE ? "Interactive Demo" : "Sample data"}
               </span>
             )}
             <NotificationsBell onSelectCase={handleSelect} />
@@ -922,8 +1019,25 @@ export default function App() {
         </main>
 
         <footer className="legal-footer">
-          <span className="truncate">{DISCLAIMER}</span>
-          <span className="shrink-0 font-medium">{BRAND}</span>
+          <span className="truncate">
+            {BUILD_DEMO_MODE
+              ? "Interactive demo using simulated sample data — full AI engine and backend in the source repository."
+              : DISCLAIMER}
+          </span>
+          <div className="flex shrink-0 items-center gap-4">
+            {BUILD_DEMO_MODE && (
+              <a
+                href={SOURCE_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+              >
+                View Source
+                <ExternalLink className="size-3" />
+              </a>
+            )}
+            <span className="font-medium">{BRAND}</span>
+          </div>
         </footer>
       </div>
 

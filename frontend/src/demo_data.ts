@@ -235,7 +235,7 @@ export const DEMO_INVESTIGATIONS: InvestigationRecord[] = [
     severity_source: "automated",
     model_abstained: true,
     fallback_used: false,
-    used_fixture_data: false,
+    used_fixture_data: true,
     policy_reasons: [
       "Adversarial instructions isolated before evaluation.",
       "Assessment halted automatically; zero external actions taken.",
