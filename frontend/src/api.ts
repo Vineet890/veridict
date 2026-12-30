@@ -188,7 +188,8 @@ import {
 } from "./demo_data";
 
 const API_BASE = "/api";
-const BUILD_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+export const BUILD_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+export const SOURCE_REPO_URL = "https://github.com/Vineet890/veridict";
 
 export function isSafeHttpUrl(url: string | null | undefined): boolean {
   if (!url) return false;
@@ -305,7 +306,9 @@ export class ApiClient {
           model_abstained: false,
           fallback_used: false,
           used_fixture_data: true,
-          policy_reasons: ["Created in local client-side demo sandbox."],
+          policy_reasons: [
+            "Simulated assessment created in the local client-side demo sandbox (no live AI model or backend called).",
+          ],
           policy_flags: [],
           evidence: [],
           approvals: [],
@@ -316,6 +319,15 @@ export class ApiClient {
         ...this.demoInvestigations,
       ];
       return { investigation_id: id } as T;
+    }
+    const jobMatch = path.match(/^\/investigations\/jobs\/([^/]+)$/);
+    if (jobMatch && method === "GET") {
+      const id = decodeURIComponent(jobMatch[1]);
+      return {
+        job_id: id,
+        status: "succeeded",
+        result_investigation_id: id.replace(/^demo-job-/, "") || null,
+      } as T;
     }
     const detailMatch = path.match(/^\/investigations\/([^/]+)$/);
     if (detailMatch && method === "GET") {
