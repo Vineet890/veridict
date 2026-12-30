@@ -9,7 +9,7 @@
 4. **Independent Human Gate**: Try approving as the analyst who created the investigation (denied by maker/checker SoD). Approve as a second `approver` user — show the atomic `approval_actions` row, incremented `version`, and `outbox_events` record.
 5. **Exact Offline Replay & Audit Verification**: Trigger `exact` replay (recomputes purely from `execution_manifest` + `Decimal` math, zero LLM calls) and run `GET /audit/verify` to confirm SHA-256 chain integrity.
 
-For a genuine CPU demo that never contacts a remote AI provider, follow the [local evaluation walkthrough](eval_report.local_ai.md#reproduce-the-offline-investigation-on-windows). Explain the difference between valid JSON, an in-context citation ID, and a supported rationale. The measured NLI and injection alternatives were left out of the release path.
+For a genuine CPU demo that never contacts a remote AI provider, follow the [local evaluation walkthrough](eval_report.local_ai.md#reproduce-the-offline-investigation-on-windows). Cite the exact release disclosures: `25.42%` held-out Recall@3, `75.00%` Hit@3, `20/20` valid JSON, `24/24` exact replays, **only `3/16` numerical assessments passing deterministic grounding**, `1.93 GiB` (`1,977 MiB`) combined peak RSS, and `123` candidates awaiting human review. Explain why experimental NLI, DistilBERT injection, and cross-encoder reranking models stay out of production defaults — and distinguish local-first portfolio readiness from independently certified financial production readiness.
 
 ## 2. Architecture & Exact Files to Know
 - **Modular monolith + durable worker**: `services/api/` (FastAPI), `services/worker/main.py` (standalone `FOR UPDATE SKIP LOCKED` worker), `services/mcp/server.py` (read-oriented stdio MCP).

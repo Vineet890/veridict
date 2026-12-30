@@ -72,14 +72,22 @@ Use the original eight-issuer SEC corpus from [Quickstart](../README.md#2-start-
 ```powershell
 docker exec veridict-db createdb -U veridict_admin -T veridict veridict_ai_cycle
 $py = '.\.venv\Scripts\python.exe'
-$root = Join-Path $env:LOCALAPPDATA 'Temp\opencode\veridict-llama-b13812'
+$root = if ($env:VERIDICT_LLAMA_DIR) { $env:VERIDICT_LLAMA_DIR } else { Join-Path $env:LOCALAPPDATA 'veridict\llama-b13812' }
 New-Item -ItemType Directory -Force $root | Out-Null
 curl.exe --fail --location 'https://github.com/ggml-org/llama.cpp/releases/download/b13812/llama-b13812-bin-win-cpu-x64.zip' --output "$root\llama.zip"
-Expand-Archive "$root\llama.zip" -DestinationPath $root
+Get-FileHash "$root\llama.zip" -Algorithm SHA256  # Record and verify release checksum before extraction.
+Expand-Archive "$root\llama.zip" -DestinationPath $root -Force
 $model = & $py -c "from huggingface_hub import hf_hub_download; print(hf_hub_download('Qwen/Qwen2.5-1.5B-Instruct-GGUF','qwen2.5-1.5b-instruct-q4_k_m.gguf',revision='91cad51170dc346986eccefdc2dd33a9da36ead9'))"
+Get-FileHash $model -Algorithm SHA256              # Verify GGUF checksum matches pinned Hugging Face revision.
 & $py -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5', revision='5c38ec7c405ec4b44b94cc5a9bb96e735b38267a')"
 & "$root\llama-server.exe" --model $model --alias veridict-local --host 127.0.0.1 --port 11435 --ctx-size 4096 --threads 4 --parallel 1 --n-gpu-layers 0 --cors-origins localhost --no-cors-credentials --no-webui --no-agent
 ```
+
+**Model licenses, storage & CPU requirements**
+- `llama.cpp` (`b13812`, CPU x64): **MIT License** · requires `x86-64` CPU (`AVX2` recommended, 4+ threads, no GPU/CUDA required).
+- `Qwen/Qwen2.5-1.5B-Instruct-GGUF` (`q4_k_m`, revision `91cad51170dc346986eccefdc2dd33a9da36ead9`, `1,066 MiB` on disk): **Apache-2.0 License** · stored under Hugging Face cache (`HF_HOME` / `%USERPROFILE%\.cache\huggingface\hub`), never committed to Git.
+- `BAAI/bge-small-en-v1.5` (revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`): **MIT License**.
+- **Restart / stop safety**: When `llama-server.exe` is stopped, VERIDICT continues serving auth, portfolios, retrieval, approvals, replay, and audit normally; investigations degrade explicitly to `provider_unavailable` / abstention (never fabricated responses). To restart, re-run only the final `& "$root\llama-server.exe" ...` line (no re-download needed).
 
 In a second PowerShell terminal, from the repository root:
 
