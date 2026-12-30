@@ -256,6 +256,26 @@ def _provider_config(provider: str) -> tuple[str, str, frozenset[str]]:
         if not api_key:
             raise _ProviderSkipped(provider, "GROQ_API_KEY is not set")
         return GROQ_URL, api_key, GROQ_ALLOWED_HOSTS
+    if provider == "ollama":
+        from urllib.parse import urlparse
+
+        base_url = (os.getenv("VERIDICT_LOCAL_LLM_URL") or "").strip().rstrip("/")
+        if not base_url:
+            raise _ProviderSkipped(provider, "VERIDICT_LOCAL_LLM_URL is not set")
+        parsed = urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+            "127.0.0.1", "localhost", "::1"
+        }:
+            raise _ProviderAttemptError(
+                provider,
+                "policy_blocked",
+                "Local ollama provider only allows loopback URLs (127.0.0.1/localhost)",
+            )
+        return (
+            f"{base_url}/v1/chat/completions",
+            "ollama-local",
+            frozenset({parsed.hostname}),
+        )
     if provider == "openrouter":
         return _openai_compat_config(
             provider,
@@ -294,6 +314,8 @@ def _provider_config(provider: str) -> tuple[str, str, frozenset[str]]:
 
 
 def _provider_model(provider: str, cfg: Any, explicit_model: str | None) -> str:
+    if provider == "ollama":
+        return os.getenv("OLLAMA_MODEL", "qwen2.5:3b-instruct").strip() or "qwen2.5:3b-instruct"
     if provider == "openrouter":
         return (
             os.getenv("LLM_PROVIDER_OPENROUTER_MODEL", "").strip()

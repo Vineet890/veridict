@@ -32,4 +32,40 @@ Tune-split ablation (`scripts/ablate_retrieval.py --split tune`, `N=16`, avg `4.
 *(Frozen `held_out`: `N=16` labeled cases, avg `4.88` rel/query, theoretical max `R@1=0.2083`, `R@3=0.6250`, `R@5=1.0000`, `cand@20=0.7500`. Zero label changes, zero held-out tuning.)*
 
 ## 4. Updated Advisory Injection Regression Result
-After adding NFKC/zero-width normalization, bounded base64 decode screening, and general multilingual override/extraction rules (`packages/core/injection.py`, zero dataset literals), `deepset/prompt-injections` (`N=100`, now a regression benchmark) improved from **`0/44 → 22/44 (50.0%)` TP** with **`0/56 (0.0%)` false alarms**. Architectural containment remains the primary security boundary.
+After adding NFKC/zero-width normalization, bounded base64 decode screening, and general multilingual override/extraction rules (`packages/core/injection.py`, zero dataset literals), `deepset/prompt-injections` (`N=100`, now a regression benchmark) improved from **`0/44 → 22/44 (50.0%)` TP** with **`0/56 (0.0%)` false alarms** (`8.84 ms` total CPU). Architectural containment remains the primary security boundary.
+
+## 5. `finalai.md` Reproducible AI Optimization Benchmarks (`scripts/ai_benchmark.py`, SHA `1ecd943`)
+
+Dataset SHA-256 prefixes: `eval_splits.json=6fb99a7d308e63da` · `golden_dataset.json=fef5fea063dded22` · `unseen_injections_deepset.json=6a9f5eecf80a91f4` · `claim_verification_benchmark.json=ddaa1ca8a9e3f495`.
+
+### 5.1 Retrieval Experiment Matrix (`tune`, `N=16`)
+| Config | R@3 | R@10 | Hit@3 | MRR@10 | Cand Miss | Rank Miss | Decision |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **`baseline_rrf20_k60`** | **`0.3250`** | `0.5375` | `0.7500` | `0.7365` | `1` | `3` | **RETAINED default** |
+| `expanded_rrf20_k60` | `0.2750` | `0.4875` | `0.7500` | `0.6740` | `1` | `3` | REJECTED (dilutes exact terms) |
+| `baseline_rrf20_k20` | `0.3125` | `0.5375` | `0.7500` | `0.7365` | `1` | `3` | Not adopted |
+| `baseline_rrf20_k40` | `0.3250` | `0.5375` | `0.7500` | `0.7365` | `1` | `3` | Tie with `k=60` |
+| `weighted_vec15_k60` | `0.3125` | `0.5375` | **`0.8125`** | **`0.7417`** | `1` | **`2`** | Opt-in alternative |
+| `weighted_lex15_k60` | `0.3250` | `0.5375` | `0.7500` | `0.7312` | `1` | `3` | Not adopted |
+| `expanded_rrf40_k60` | `0.2750` | `0.5000` | `0.7500` | `0.6719` | **`0`** | `4` | Confirms ranking, not pool depth, dominates |
+| `dedup85_rrf20_k60` | `0.3250` | `0.5375` | `0.7500` | `0.7365` | `1` | `3` | Identical to baseline |
+
+### 5.2 Claim Verification (`data/claim_verification_benchmark.json`, `N=36`, deterministic regression)
+| Method | Accuracy | Macro F1 | Entailed Prec | Entailed Rec | Contradict Rec | False Accepts | False Rejects | CPU ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Deterministic + lexical baseline** | **`0.9722`** | **`0.9818`** | **`0.9091`** | **`1.0000`** | **`0.9167`** | **`1`** | **`0`** | **`5.0`** |
+| Hybrid semantic (`bge-small` cosine) | `0.9444` | `0.9626` | `0.8333` | `1.0000` | `0.9167` | `2` | `0` | `1921.7` |
+
+*(Finding: deterministic contradiction checks — negation, percentage, year, currency, issuer — catch `11/12` contradictions in `5.0 ms`; generic embedding cosine added 1 false accept and 384× latency. Default in LangGraph Critic is fast deterministic checking; semantic cosine remains opt-in.)*
+
+### 5.3 Severity Baselines (`held_out`, `N=16` answerable, fitted strictly on `tune`)
+| Method | N | MAE | RMSE | Median AE | Notes |
+|---|---:|---:|---:|---:|---|
+| `zero_shock_0.00` | `16` | `0.0453` | `0.0479` | `0.0425` | Lower bound |
+| `constant_0.05` | `16` | `0.0134` | `0.0162` | `0.0100` | Naive constant |
+| `tune_category_median` | `16` | `0.0116` | **`0.0153`** | **`0.0075`** | Per-category prior |
+| **`tune_global_median` (`0.0450`)** | **`16`** | **`0.0103`** | `0.0156` | **`0.0075`** | Best MAE (**-23.1%** vs `0.05`) |
+| `llm_v1.0` (committed assessed subset) | `5` | `0.0180` | — | — | `11` unassessed (`68.75%` false abstain) |
+
+### 5.4 CPU Resource Measurement (`BAAI/bge-small-en-v1.5`)
+- Single-query cold latency: `42.6 ms` (after model weights loaded) · warm avg (5 runs): `42.3 ms` · Python `tracemalloc` peak: `0.04 MB` *(native PyTorch/C++ tensor RSS is higher; Ollama not installed locally).*
