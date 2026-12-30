@@ -1,5 +1,7 @@
 # Production Compose Verification Record (`docker-compose.prod.yml`)
 
+> **Update (`2026-12-30`)**: `GROQ_API_KEY` is now **optional** (`${GROQ_API_KEY:-}`) so local-first deployments start cleanly without cloud credentials; `api` mounts a persistent volume (`veridict_prod_keys:/app/.veridict_keys`) for local Ed25519 keys on `read_only: true`; `worker` (`services/worker/main.py`) and Redis `volatile-ttl` are configured. Validated cleanly via `docker compose -f docker-compose.prod.yml config --quiet` with zero `GROQ_API_KEY`.
+
 Executed locally on 2026-12-27 using an isolated Docker Compose project (`-p veridict-prodtest`) with throwaway credentials and a host port override (`127.0.0.1:18080:8080`) so dev containers (`veridict-db`, `veridict-redis`) and volumes (`veridict_pgdata`) were untouched.
 
 ## Bugs Found & Fixed During This Run
