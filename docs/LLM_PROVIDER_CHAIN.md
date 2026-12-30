@@ -19,10 +19,14 @@ verbatim — no reordering, no implicit "cassette first". Default:
 - `groq` — existing Groq OpenAI-compatible endpoint (`GROQ_API_KEY`).
 - `openrouter` — generic OpenAI-compatible adapter configured via
   `LLM_PROVIDER_OPENROUTER_URL` / `_API_KEY` / `_ALLOWED_HOSTS` /
-  `_MODEL`. The adapter is generic; local endpoints (e.g., Ollama) are
-  config-addable through the same env surface but are **not shipped or
-  used** by default.
+  `_MODEL`. This adapter keeps the public HTTPS outbound policy.
 - `fallback_openai_compat` — retained for backward compatibility.
+- `ollama` or `llama_cpp` — explicit local OpenAI-compatible chat providers.
+  `VERIDICT_LOCAL_LLM_URL` must be a loopback origin; `localhost` maps directly
+  to the IPv4 loopback address. The transport does not follow redirects or use
+  system proxies. Use a chain containing only the selected local provider for
+  offline execution. Model names come from `OLLAMA_MODEL` or
+  `VERIDICT_LOCAL_LLM_MODEL`, respectively. [Demo commands](eval_report.local_ai.md#reproduce-the-offline-investigation-on-windows).
 
 ### Failover triggers
 

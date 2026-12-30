@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import httpx
 import pytest
 
 from packages.core.abstention import classify_eligibility
 from packages.core.claim_verify import verify_assessment_claims, verify_single_claim
 from packages.core.llm import LLMError, _provider_config, _ProviderSkipped
+from packages.core.net_security import UnsafeURLError, loopback_origin, post_loopback_chat_json
 from packages.core.query_expand import expand_financial_query, matched_expansion_groups
 from packages.core.severity_calibration import (
     fit_category_medians,
@@ -156,3 +158,27 @@ def test_ollama_provider_loopback_only_and_skips_when_unconfigured(monkeypatch: 
     url, _key, hosts = _provider_config("ollama")
     assert url == "http://127.0.0.1:11434/v1/chat/completions"
     assert hosts == frozenset({"127.0.0.1"})
+
+
+@pytest.mark.parametrize("origin", [
+    "http://127.0.0.1.example.com:11434", "http://127.0.0.1@status.example",
+    "http://localhost:11434/api", "http://localhost:11434?redirect=true",
+])
+def test_local_inference_rejects_origins_outside_the_fixed_chat_boundary(origin: str) -> None:
+    with pytest.raises(UnsafeURLError):
+        loopback_origin(origin)
+
+
+def test_local_inference_uses_literal_loopback_and_refuses_redirects() -> None:
+    requests = []
+
+    def redirect(request: httpx.Request) -> httpx.Response:
+        requests.append(str(request.url))
+        return httpx.Response(307, headers={"Location": "http://127.0.0.1:11434/other"})
+
+    with pytest.raises(UnsafeURLError, match="redirect"):
+        post_loopback_chat_json(
+            "http://localhost:11434", payload_bytes=b"{}", headers={},
+            timeout_seconds=1, max_bytes=1024, transport=httpx.MockTransport(redirect),
+        )
+    assert requests == ["http://127.0.0.1:11434/v1/chat/completions"]

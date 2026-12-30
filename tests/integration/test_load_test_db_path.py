@@ -20,8 +20,11 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+import httpx
 import pytest
 from psycopg.types.json import Jsonb
+
+from packages.core.enterprise_iam import TotpMfaService
 
 pytestmark = pytest.mark.integration
 
@@ -53,6 +56,15 @@ def _login(username: str) -> str:
     )
     with urllib.request.urlopen(req, timeout=10) as resp:
         return json.loads(resp.read())["access_token"]
+
+
+def _login_approver(username: str) -> str:
+    token = _login(username)
+    with httpx.Client(base_url=HOST, headers={"Authorization": f"Bearer {token}"}) as client:
+        enrollment = client.post("/auth/mfa/enroll").raise_for_status().json()
+        code = TotpMfaService().current_code(enrollment["secret_b32"])
+        client.post("/auth/mfa/confirm", json={"code": code}).raise_for_status()
+    return token
 
 
 def _seed_fixtures() -> tuple[list[str], list[str], str]:
@@ -142,7 +154,7 @@ def test_load_test_10_users_30s() -> None:
             "VERIDICT_METRICS_TOKEN": "lt-metrics-token",
             "VERIDICT_LOAD_TEST_TOKENS": ",".join(
                 _login(n) for n in analyst_names),
-            "VERIDICT_LOAD_TEST_APPROVER_TOKEN": _login(approver_name),
+            "VERIDICT_LOAD_TEST_APPROVER_TOKEN": _login_approver(approver_name),
             "VERIDICT_LOAD_TEST_APPROVAL_IDS": ",".join(approval_ids),
         })
         proc = subprocess.run(

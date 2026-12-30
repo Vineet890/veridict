@@ -7,6 +7,7 @@ All metrics point to committed, reproducible reports — never fabricated or che
 - Live golden evaluation (`2.1-live`, `N=9`, real SEC chunk labels): [eval_report.live.md](eval_report.live.md)
 - Offline cassette regression gate (`N=15`): [eval_report.md](eval_report.md)
 - Historical Locust load report: [load_test_report.md](load_test_report.md)
+- December 2026 offline cycle: [local AI results, classifier evaluation, and reproducibility](eval_report.local_ai.md)
 
 ## 2. Headline Honest Numbers (`9208d34`)
 - **Held-out retrieval (`k=3`, up to 5 real SEC chunks labeled/case → max `Recall@3 = 60.0%`)**: `Recall@3 = 22.9% (n=16)`, `MRR = 0.7014`.

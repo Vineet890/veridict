@@ -10,10 +10,18 @@ from __future__ import annotations
 import statistics
 from collections import defaultdict
 from decimal import ROUND_HALF_EVEN, Decimal
-from math import sqrt
 from typing import Any
 
 CALIBRATION_VERSION = "severity-cal-v1.0"
+RUNTIME_CALIBRATION_VERSION = "severity-scenario-v1"
+TUNE_GLOBAL_MEDIAN = Decimal("0.0450")
+
+
+def severity_configuration(method: str) -> dict[str, str]:
+    config = {"version": RUNTIME_CALIBRATION_VERSION, "method": method}
+    if method == "global_median":
+        config.update(prior=format(TUNE_GLOBAL_MEDIAN, "f"), fitted_on="splits-v1.0/tune")
+    return config
 
 # Conservative hypothetical scenario bands when category is missing from tune data.
 DEFAULT_CATEGORY_SCENARIO_FRACTION: dict[str, Decimal] = {
@@ -42,14 +50,14 @@ def fit_category_medians(tune_rows: list[dict[str, Any]]) -> tuple[Decimal, dict
         by_cat[str(row.get("category") or "UNKNOWN").upper()].append(val)
 
     global_med = (
-        Decimal(str(statistics.median(float(x) for x in all_targets))).quantize(
+        statistics.median(all_targets).quantize(
             Decimal("0.0001"), rounding=ROUND_HALF_EVEN
         )
         if all_targets
         else Decimal("0.0300")
     )
     cat_meds = {
-        cat: Decimal(str(statistics.median(float(x) for x in vals))).quantize(
+        cat: statistics.median(vals).quantize(
             Decimal("0.0001"), rounding=ROUND_HALF_EVEN
         )
         for cat, vals in by_cat.items()
@@ -80,15 +88,17 @@ def hybrid_shrinkage_estimate(
 
 
 def score_predictions(preds: list[Decimal], actuals: list[Decimal]) -> dict[str, Any]:
-    if not preds or len(preds) != len(actuals):
+    if len(preds) != len(actuals):
+        raise ValueError("Predictions and targets must cover the same cases")
+    if not preds:
         return {"n": 0, "mae": None, "rmse": None, "median_ae": None}
     errors = [abs(p - a) for p, a in zip(preds, actuals)]
     mae = (sum(errors, Decimal("0")) / Decimal(len(errors))).quantize(
         Decimal("0.0001"), rounding=ROUND_HALF_EVEN
     )
     mse = sum((e * e for e in errors), Decimal("0")) / Decimal(len(errors))
-    rmse = Decimal(str(sqrt(float(mse)))).quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
-    med_ae = Decimal(str(statistics.median(float(e) for e in errors))).quantize(
+    rmse = mse.sqrt().quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
+    med_ae = statistics.median(errors).quantize(
         Decimal("0.0001"), rounding=ROUND_HALF_EVEN
     )
     return {

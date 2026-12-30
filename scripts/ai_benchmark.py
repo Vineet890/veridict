@@ -16,7 +16,6 @@ import hashlib
 import json
 import subprocess
 import time
-import tracemalloc
 from decimal import Decimal
 from typing import Any
 
@@ -270,28 +269,32 @@ def run_injection_regression() -> dict[str, Any]:
 
 
 def run_resource_benchmark() -> dict[str, Any]:
-    from packages.core.embeddings import embed_query
+    from packages.core.embeddings import MODEL_NAME, embed_query, get_model, is_loaded
+    from packages.core.ml_runtime import ml_inference_slot
+    from scripts.resource_samples import MIB, ResourceSamples
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    embed_query("Apple faces semiconductor supply chain disruption")
-    cold_ms = round((time.perf_counter() - t0) * 1000, 1)
-    _, cold_peak = tracemalloc.get_traced_memory()
-
-    warm_times = []
-    for _ in range(5):
-        ts = time.perf_counter()
-        embed_query("Nvidia export restrictions affect data center revenue")
-        warm_times.append((time.perf_counter() - ts) * 1000)
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    already_loaded = is_loaded()
+    with ResourceSamples() as samples:
+        t0 = time.perf_counter()
+        with ml_inference_slot():
+            model = get_model()
+        model_ms = (time.perf_counter() - t0) * 1000
+        warm_times = []
+        for query in (
+            "Apple faces semiconductor supply chain disruption",
+            "Nvidia export restrictions affect data center revenue",
+        ) * 3:
+            ts = time.perf_counter()
+            embed_query(query)
+            warm_times.append((time.perf_counter() - ts) * 1000)
     return {
-        "embedding_model": "BAAI/bge-small-en-v1.5",
-        "cold_start_ms": cold_ms,
-        "warm_avg_ms": round(sum(warm_times) / len(warm_times), 1),
-        "python_tracemalloc_cold_peak_mb": round(cold_peak / (1024 * 1024), 2),
-        "python_tracemalloc_peak_mb": round(peak / (1024 * 1024), 2),
-        "note": "tracemalloc tracks Python allocations (native C++/PyTorch tensor RSS is higher).",
+        "embedding_model": MODEL_NAME,
+        "model_already_loaded": already_loaded,
+        "model_load_ms": round(model_ms, 1) if not already_loaded else None,
+        "parameter_mib": round(sum(p.numel() * p.element_size() for p in model.parameters()) / MIB, 1),
+        "first_inference_ms": round(warm_times[0], 1),
+        "warm_avg_ms": round(sum(warm_times[1:]) / (len(warm_times) - 1), 1),
+        **samples.summarize(),
     }
 
 

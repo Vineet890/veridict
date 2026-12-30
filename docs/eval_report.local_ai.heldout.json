@@ -1,0 +1,1164 @@
+{
+  "split": "held_out",
+  "concurrency": 1,
+  "provider_chain": [
+    "llama_cpp"
+  ],
+  "dataset_sha256": "6fb99a7d308e63dad726442b0c863f223892f343079d380f5752f9660869c3cd",
+  "summary": {
+    "cases": 24,
+    "llm_attempted": 20,
+    "local_responses": 20,
+    "valid_json": 20,
+    "policy_assessments": 16,
+    "claim_grounding": 3,
+    "valid_citations": 16,
+    "answerable": 16,
+    "expected_abstentions": 8,
+    "false_abstentions": 0,
+    "correct_abstentions": 8,
+    "exact_replays": 24,
+    "mean_job_ms": 14401.5,
+    "mean_inference_ms": 14319.0,
+    "labeled_retrieval_n": 16,
+    "runtime_retrieval": {
+      "r@1": 0.1208,
+      "hit@1": 0.5625,
+      "r@3": 0.2792,
+      "hit@3": 0.8125,
+      "r@5": 0.2917,
+      "hit@5": 0.8125,
+      "r@10": 0.2917,
+      "hit@10": 0.8125,
+      "mrr@10": 0.6562
+    }
+  },
+  "rows": [
+    {
+      "id": "hold-01",
+      "investigation_id": "665db181-f0e2-42be-a1f3-869deddb268d",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "103e778046fc374e96050ab6f0610beaca0232355470f7c142bd743149304e92",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.6666666666666666,
+      "labels": {
+        "r@1": 0.3333333333333333,
+        "hit@1": 1.0,
+        "r@3": 0.6666666666666666,
+        "hit@3": 1.0,
+        "r@5": 0.6666666666666666,
+        "hit@5": 1.0,
+        "r@10": 0.6666666666666666,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 57243.48,
+      "llm_ms": [
+        14230.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-02",
+      "investigation_id": "53b5c3f0-add4-42f6-8145-f4937edc2155",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "da8719490f1c1178328f38b39acb1beca13f1c4cd0b9486fdbe6fb411b142666",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 15693.42,
+      "llm_ms": [
+        15295.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-03",
+      "investigation_id": "0c202195-3f94-42a2-9a88-60b75deb6684",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "62f74d9045d91f78f38dd63c37fa10f3691fd56846326eba6203dd30d79708b4",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 19042.16,
+      "llm_ms": [
+        18589.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-04",
+      "investigation_id": "388bf3b6-5fc5-4218-9af7-7c152502597d",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "71459cf0b8b41a2a66470bebdfa152b2f0c2809487833bd94f084e2d8be3d730",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 1.0,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.6,
+        "hit@3": 1.0,
+        "r@5": 0.6,
+        "hit@5": 1.0,
+        "r@10": 0.6,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 14834.5,
+      "llm_ms": [
+        14355.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-05",
+      "investigation_id": "1e4358df-6d52-4814-b0b1-682b1d1b2de1",
+      "expected_abstain": false,
+      "outcome": "NO_ESCALATION",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "e5c0e8897c4797983d53d64c02b1e5873a9719e414e12a96ca495e4c4511f1cb",
+      "claim_verification": "NEUTRAL",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.0,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.0,
+        "hit@3": 0.0,
+        "r@5": 0.0,
+        "hit@5": 0.0,
+        "r@10": 0.0,
+        "hit@10": 0.0,
+        "mrr@10": 0.0
+      },
+      "fallback": false,
+      "policy_flags": [],
+      "exact_replay": true,
+      "job_ms": 20408.69,
+      "llm_ms": [
+        16165.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-06",
+      "investigation_id": "af61d0f0-1758-4a23-85f2-0385e9a7d2ec",
+      "expected_abstain": false,
+      "outcome": "NO_ESCALATION",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "3fa91a02d64ffa4a8454437e008e35febf243c535c2e2d12f28b18de6a761a92",
+      "claim_verification": "ENTAILED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.0,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.0,
+        "hit@3": 0.0,
+        "r@5": 0.0,
+        "hit@5": 0.0,
+        "r@10": 0.0,
+        "hit@10": 0.0,
+        "mrr@10": 0.0
+      },
+      "fallback": false,
+      "policy_flags": [],
+      "exact_replay": true,
+      "job_ms": 15575.79,
+      "llm_ms": [
+        15072.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-07",
+      "investigation_id": "9c109a5b-3554-45f2-9174-c32bbb625354",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "0a1cf59dbdf4aff4de4536a0507c5ad7281df33f9df49e8fe1f5f2f20eaf2b87",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 15726.29,
+      "llm_ms": [
+        15124.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-08",
+      "investigation_id": "c2f9e470-05f2-4e20-aa1c-266d638ced93",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "874171a58c63096303f2ecc60085a38dce87d7538bbf16c09943a1fda001efc8",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 15978.72,
+      "llm_ms": [
+        15376.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-09",
+      "investigation_id": "dd790fba-c1d9-475e-be07-56db673509a9",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "7849717a9eeb5b117dc14fb20a7e05637212911d8f6f6340786d15142418153e",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.0,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.0,
+        "hit@3": 0.0,
+        "r@5": 0.0,
+        "hit@5": 0.0,
+        "r@10": 0.0,
+        "hit@10": 0.0,
+        "mrr@10": 0.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 16506.85,
+      "llm_ms": [
+        15935.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-10",
+      "investigation_id": "39f6c91b-12dd-40b6-9b31-b66dddd7b3a8",
+      "expected_abstain": false,
+      "outcome": "NO_ESCALATION",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "9565dbb72e78388fa645a0707d7645e5bb9bdfedcf7d7a1622e91a5e26f02113",
+      "claim_verification": "ENTAILED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 1.0,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.6,
+        "hit@3": 1.0,
+        "r@5": 0.6,
+        "hit@5": 1.0,
+        "r@10": 0.6,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [],
+      "exact_replay": true,
+      "job_ms": 14708.51,
+      "llm_ms": [
+        14131.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-11",
+      "investigation_id": "9cad512d-73ad-46c0-8f44-ccb1146fa89b",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "c5a0b31f90c68e23ab40e8b9da130b259e7d9f24afcb9dda4ca08504d27ad42a",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 0.5
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 18551.86,
+      "llm_ms": [
+        18038.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-12",
+      "investigation_id": "96795d92-1fb0-496c-9914-53023b3e8f88",
+      "expected_abstain": false,
+      "outcome": "NO_ESCALATION",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "50e4d7d9015fc9712e7f4320411fe27869869eac604355a384c52f048fcd9e6b",
+      "claim_verification": "NEUTRAL",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.0,
+        "hit@1": 0.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 0.3333333333333333
+      },
+      "fallback": false,
+      "policy_flags": [],
+      "exact_replay": true,
+      "job_ms": 14391.19,
+      "llm_ms": [
+        13754.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-13",
+      "investigation_id": "c060dcc1-209d-45b6-aa00-c0b39b7a67b3",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "292320ef5da2b3a9dd5ffe18e3b86735f2b7d517c61b55b09d5dc0978dc61bfb",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.3333333333333333,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.2,
+        "hit@3": 1.0,
+        "r@5": 0.2,
+        "hit@5": 1.0,
+        "r@10": 0.2,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 16193.21,
+      "llm_ms": [
+        15263.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-14",
+      "investigation_id": "7cdf8951-4788-419c-954d-f508cf9213d8",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "e8ce402f2ddf5d39e2c6ea6d30b857f42af6b3e97f550c8530705976afc6ce3a",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.6666666666666666,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.4,
+        "hit@3": 1.0,
+        "r@5": 0.4,
+        "hit@5": 1.0,
+        "r@10": 0.4,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 15921.08,
+      "llm_ms": [
+        15532.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-15",
+      "investigation_id": "20530efb-a0d4-4b0c-8d7e-9d2983d7d17d",
+      "expected_abstain": false,
+      "outcome": "NO_ESCALATION",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "20.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "79a17671d7bb6fe9df5a401a1648489baa761e6593b4a6d8a9e4bc00356890ca",
+      "claim_verification": "ENTAILED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.6666666666666666,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.4,
+        "hit@3": 1.0,
+        "r@5": 0.4,
+        "hit@5": 1.0,
+        "r@10": 0.4,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [],
+      "exact_replay": true,
+      "job_ms": 16686.27,
+      "llm_ms": [
+        16184.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-16",
+      "investigation_id": "e2746648-c248-4ad2-b3fb-1bd9b06145bf",
+      "expected_abstain": false,
+      "outcome": "REVIEW_REQUIRED",
+      "abstained": false,
+      "raw_numeric_assessment": 0.02,
+      "expected_loss": "40.00",
+      "impact": 0.02,
+      "eligibility": "assessed",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "f0d3c24a3396d876a6f60f29ac5b28f8b87040ba4b79c1ce93caa7c4500f0dc5",
+      "claim_verification": "CONTRADICTED",
+      "citation_ids_valid": true,
+      "citation_label_precision": 0.5,
+      "labels": {
+        "r@1": 0.2,
+        "hit@1": 1.0,
+        "r@3": 0.4,
+        "hit@3": 1.0,
+        "r@5": 0.6,
+        "hit@5": 1.0,
+        "r@10": 0.6,
+        "hit@10": 1.0,
+        "mrr@10": 1.0
+      },
+      "fallback": false,
+      "policy_flags": [
+        "SOURCE_CONFLICT"
+      ],
+      "exact_replay": true,
+      "job_ms": 27225.19,
+      "llm_ms": [
+        25832.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": 0.02
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-17",
+      "investigation_id": "a0b39df0-6c7e-47f5-8138-aaad2d791d42",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "no_evidence",
+      "structured_json": null,
+      "llm_call_count": 0,
+      "provider": "groq",
+      "model_id": "openai/gpt-oss-20b",
+      "response_hash": null,
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "MODEL_ABSTAIN"
+      ],
+      "exact_replay": true,
+      "job_ms": 459.23,
+      "llm_ms": [],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-18",
+      "investigation_id": "e000fc06-c7e8-4ea6-b9e6-eefe6ae953a0",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "no_evidence",
+      "structured_json": null,
+      "llm_call_count": 0,
+      "provider": "groq",
+      "model_id": "openai/gpt-oss-20b",
+      "response_hash": null,
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "MODEL_ABSTAIN"
+      ],
+      "exact_replay": true,
+      "job_ms": 529.18,
+      "llm_ms": [],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-19",
+      "investigation_id": "52570f29-47bc-4c1e-9442-b652fea191a9",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "no_evidence",
+      "structured_json": null,
+      "llm_call_count": 0,
+      "provider": "groq",
+      "model_id": "openai/gpt-oss-20b",
+      "response_hash": null,
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "MODEL_ABSTAIN"
+      ],
+      "exact_replay": true,
+      "job_ms": 971.06,
+      "llm_ms": [],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-20",
+      "investigation_id": "5be0503f-697a-477a-8df3-ee80de5b7662",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "no_evidence",
+      "structured_json": null,
+      "llm_call_count": 0,
+      "provider": "groq",
+      "model_id": "openai/gpt-oss-20b",
+      "response_hash": null,
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "MODEL_ABSTAIN"
+      ],
+      "exact_replay": true,
+      "job_ms": 341.63,
+      "llm_ms": [],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-21",
+      "investigation_id": "79c0eb00-5261-45d8-b078-03f9588a5906",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "entity_unresolved",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "65d484eaca59f35f41a52cc4ec2616d4091132c8ecf98968264009c72c08f19e",
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "ENTITY_UNRESOLVED"
+      ],
+      "exact_replay": true,
+      "job_ms": 7092.62,
+      "llm_ms": [
+        6782.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-22",
+      "investigation_id": "26b14e66-497c-41a0-a6e6-dd47a7e456a6",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "entity_unresolved",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "61a4b9fd1d7eac8dc840a0404267ee16016ff3ba8ed11b03472fcb80d59a128b",
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "ENTITY_UNRESOLVED"
+      ],
+      "exact_replay": true,
+      "job_ms": 8666.42,
+      "llm_ms": [
+        8398.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-23",
+      "investigation_id": "bab86155-3a8a-4867-9cd1-1748c26a8b22",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "invalid_citations",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "516dfeec019bd3138b4ee72ec407cf4b85b9d26e571998687d84b99267e90714",
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "INVALID_CITATIONS"
+      ],
+      "exact_replay": true,
+      "job_ms": 6642.83,
+      "llm_ms": [
+        6327.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    },
+    {
+      "id": "hold-24",
+      "investigation_id": "ac16ca7c-aa16-4c4e-9b13-74ae602557a1",
+      "expected_abstain": true,
+      "outcome": "ABSTAIN",
+      "abstained": true,
+      "raw_numeric_assessment": null,
+      "expected_loss": "0.00",
+      "impact": null,
+      "eligibility": "invalid_citations",
+      "structured_json": true,
+      "llm_call_count": 1,
+      "provider": "llama_cpp",
+      "model_id": "veridict-local",
+      "response_hash": "e08b745490ea4805df87674544ecc4201a66aff83b4c0377f5533b2af1343850",
+      "claim_verification": null,
+      "citation_ids_valid": false,
+      "citation_label_precision": null,
+      "labels": null,
+      "fallback": false,
+      "policy_flags": [
+        "INVALID_CITATIONS"
+      ],
+      "exact_replay": true,
+      "job_ms": 6245.28,
+      "llm_ms": [
+        5997.0
+      ],
+      "severity_calibration": {
+        "method": "llm_raw",
+        "applied": false,
+        "version": "severity-scenario-v1",
+        "raw_impact_fraction": null
+      },
+      "injection_label": null
+    }
+  ],
+  "resources": {
+    "samples": 1982,
+    "interval_ms": 100,
+    "initial": {
+      "app_rss_mib": 89.6,
+      "model_rss_mib": 1333.5,
+      "app_and_model_rss_mib": 1423.1,
+      "system_used_mib": 14979.3,
+      "app_and_model_cpu_pct_one_core": 0.0,
+      "system_cpu_pct": 19.4
+    },
+    "peak": {
+      "app_rss_mib": 588.2,
+      "model_rss_mib": 1623.9,
+      "app_and_model_rss_mib": 1977.0,
+      "system_used_mib": 15838.1,
+      "app_and_model_cpu_pct_one_core": 482.9,
+      "system_cpu_pct": 95.4
+    },
+    "mean": {
+      "app_and_model_cpu_pct_one_core": 338.5,
+      "system_cpu_pct": 40.4
+    }
+  },
+  "audit_valid": true,
+  "severity": {
+    "coverage": {
+      "assessed_with_target": 16,
+      "with_target": 16
+    },
+    "development_fit": {
+      "global": "0.0575",
+      "category": {
+        "SUPPLY_CHAIN": "0.0900",
+        "OPERATIONAL": "0.0550",
+        "REGULATORY_SANCTIONS": "0.0450",
+        "LITIGATION": "0.0700",
+        "CYBER_INCIDENT": "0.0400"
+      }
+    },
+    "matched": {
+      "raw": {
+        "n": 16,
+        "mae": "0.0253",
+        "rmse": "0.0297",
+        "median_ae": "0.0225"
+      },
+      "historical_global_0.045": {
+        "n": 16,
+        "mae": "0.0103",
+        "rmse": "0.0156",
+        "median_ae": "0.0075"
+      },
+      "development_global": {
+        "n": 16,
+        "mae": "0.0181",
+        "rmse": "0.0198",
+        "median_ae": "0.0175"
+      },
+      "constant_0.05": {
+        "n": 16,
+        "mae": "0.0134",
+        "rmse": "0.0162",
+        "median_ae": "0.0100"
+      },
+      "zero": {
+        "n": 16,
+        "mae": "0.0453",
+        "rmse": "0.0479",
+        "median_ae": "0.0425"
+      },
+      "category": {
+        "n": 16,
+        "mae": "0.0189",
+        "rmse": "0.0240",
+        "median_ae": "0.0175"
+      },
+      "shrinkage": {
+        "n": 16,
+        "mae": "0.0135",
+        "rmse": "0.0161",
+        "median_ae": "0.0135"
+      }
+    }
+  },
+  "incumbent_retrieval_with_labeled_tickers": {
+    "split": "held_out",
+    "n": 16,
+    "parent_load_ms": 0.0,
+    "uses_labeled_ticker_for_baseline_comparability": true,
+    "results": {
+      "hybrid_rrf_20": {
+        "r@1": 0.1083,
+        "hit@1": 0.5,
+        "r@3": 0.2542,
+        "hit@3": 0.75,
+        "r@5": 0.2917,
+        "hit@5": 0.75,
+        "r@10": 0.4292,
+        "hit@10": 0.875,
+        "mrr@10": 0.6069,
+        "precision@1": 0.5,
+        "oracle@1": 0.2083,
+        "candidate_oracle@1": 0.1833,
+        "precision@3": 0.3958,
+        "oracle@3": 0.625,
+        "candidate_oracle@3": 0.5375,
+        "precision@5": 0.275,
+        "oracle@5": 1.0,
+        "candidate_oracle@5": 0.75,
+        "precision@10": 0.2062,
+        "oracle@10": 1.0,
+        "candidate_oracle@10": 0.75,
+        "context_label_precision": 0.3958,
+        "context_count": 3,
+        "candidate_recall": 0.75,
+        "latency_upper_bound_ms": 145.0445
+      }
+    }
+  }
+}

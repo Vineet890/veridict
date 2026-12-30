@@ -105,6 +105,7 @@ class Settings(BaseModel):
     )
     llm_chain_budget_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
     llm_provider_overrides: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    severity_method: Literal["llm_raw", "global_median"] = "llm_raw"
 
     price_max_age_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
     fx_max_age_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
@@ -155,7 +156,10 @@ class Settings(BaseModel):
                     )
             except UnsafeURLError as exc:
                 raise ValueError(f"Unsafe llm_fallback_url: {exc}") from exc
-        known_providers = {"cassette", "groq", "openrouter", "fallback_openai_compat"}
+        known_providers = {
+            "cassette", "groq", "openrouter", "fallback_openai_compat",
+            "ollama", "llama_cpp",
+        }
         if not self.llm_provider_chain:
             raise ValueError("llm_provider_chain must not be empty")
         for name in self.llm_provider_chain:
@@ -273,6 +277,7 @@ def load_settings() -> Settings:
             os.getenv("LLM_CHAIN_BUDGET_SECONDS", "60.0")
         ),
         llm_provider_overrides=provider_overrides,
+        severity_method=os.getenv("VERIDICT_SEVERITY_METHOD", "llm_raw").strip(),  # type: ignore[arg-type]
         price_max_age_seconds=int(os.getenv("VERIDICT_PRICE_MAX_AGE_SECONDS", "86400")),
         fx_max_age_seconds=int(os.getenv("VERIDICT_FX_MAX_AGE_SECONDS", "86400")),
         max_graph_steps=int(os.getenv("VERIDICT_MAX_GRAPH_STEPS", "6")),

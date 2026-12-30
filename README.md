@@ -115,6 +115,8 @@ Read the full layer breakdown in [docs/architecture.md](docs/architecture.md) an
 
 ## Honest Evaluation & Security Results
 
+The December 2026 cycle verified offline 1.5B CPU inference through PostgreSQL, LangGraph, Decimal calculations, replay and audit. Held-out hybrid retrieval reproduced **25.42% Recall@3** and **75.00% Hit@3** under the legacy scoring protocol. The local model returned valid JSON on **20/20** calls, but only **3/16** numerical assessments passed the deterministic grounding check. Hybrid RRF and the deterministic Critic remain the release defaults. See the [local AI report and Windows commands](docs/eval_report.local_ai.md).
+
 VERIDICT publishes what works **and** where it fails — full data in [SYSTEM_CARD.md](docs/SYSTEM_CARD.md), [eval_report.live.md](docs/eval_report.live.md), and [eval_report.heldout.md](docs/eval_report.heldout.md).
 
 ### Frozen Held-Out Evaluation (`N=24`, real 8-issuer corpus + live `openai/gpt-oss-20b`)

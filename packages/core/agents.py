@@ -32,6 +32,7 @@ from packages.core.policy import DEFAULT_POLICY, evaluate_policy
 from packages.core.portfolio import Portfolio, compute_consequence, stress_test
 from packages.core.retrieve import retrieve_evidence
 from packages.core.severity import SeverityJudgment, judge_severity
+from packages.core.severity_calibration import TUNE_GLOBAL_MEDIAN, severity_configuration
 from packages.core import tracing
 from packages.core.injection import detect_instruction_override
 
@@ -48,6 +49,7 @@ class InvestigationState(TypedDict, total=False):
     citations: list[Any]
     retrieval_failed: bool
     judgment: SeverityJudgment | None
+    severity_calibration: dict[str, Any]
     calculation: CalculationRun | None
     policy: PolicyVersion | None
     policy_evaluation: PolicyEvaluation | None
@@ -208,6 +210,7 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
     llm_calls = int(state.get("llm_call_count", 0))
 
     judgment = state.get("judgment")
+    supplied_judgment = judgment is not None
     if judgment is None:
         evidence_hits = state.get("evidence") or []
         resolution = state.get("resolution")
@@ -268,6 +271,25 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
                     ]
                     judgment = judge_severity(event.headline, evidence=texts)
 
+    method = get_settings().severity_method
+    calibration: dict[str, Any] = {
+        **severity_configuration(method),
+        "applied": False,
+        "raw_impact_fraction": judgment.drop_fraction,
+    }
+    if (
+        method == "global_median" and not supplied_judgment
+        and judgment.drop_fraction is not None and not judgment.abstain
+        and judgment.structured_response_valid
+        and judgment.provider != "cassette" and not judgment.fallback_used
+        and judgment.evidence_refs and not judgment.invalid_citations
+        and not judgment.injection_suspected
+        and state.get("resolution") is not None
+        and state["resolution"].status == ResolutionStatus.RESOLVED
+    ):
+        judgment = judgment.model_copy(update={"drop_fraction": float(TUNE_GLOBAL_MEDIAN)})
+        calibration["applied"] = True
+
     price_snaps = state.get("price_snapshots")
     fx_snaps = state.get("fx_snapshots") or []
 
@@ -311,6 +333,7 @@ def _quant_agent_impl(state: InvestigationState) -> dict:
 
     return {
         "judgment": judgment,
+        "severity_calibration": calibration,
         "calculation": calc,
         "drop_fraction": judgment.drop_fraction,
         "expected_loss": expected_loss,

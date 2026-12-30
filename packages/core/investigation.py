@@ -41,6 +41,11 @@ class RiskReport(BaseModel):
     schema_version: str = "1.0"
     request_hash: str | None = None
     response_hash: str | None = None
+    cited_evidence_ids: list[str] = Field(default_factory=list)
+    claim_verification: dict[str, Any] | None = None
+    severity_calibration: dict[str, Any] = Field(default_factory=dict)
+    structured_response_valid: bool | None = None
+    llm_call_count: int = 0
     disclaimer: str = DEMO_DISCLAIMER
     evidence_provenance: list[dict[str, Any]] = Field(default_factory=list)
     price_source_label: str = "user-provided (not market data)"
@@ -69,6 +74,7 @@ def _evidence_provenance(hits: list[dict]) -> list[dict[str, Any]]:
             {
                 "evidence_id": f"ev_{idx:02d}",
                 "chunk_id": hit.get("id"),
+                "chunk_index": hit.get("chunk_index"),
                 "source_id": hit.get("source_id", "unknown"),
                 "source": str(source_label),
                 "source_type": str(source_type) if source_type else None,
@@ -128,6 +134,7 @@ def run_investigation(
     resolution = final_state.get("resolution")
     calc = final_state.get("calculation")
     provenance = _evidence_provenance(final_state.get("evidence") or [])
+    verification = final_state.get("claim_verification")
 
     used_fixture = bool(calc.used_fixture_data) if calc else portfolio.is_fixture
     if price_snapshots:
@@ -164,6 +171,14 @@ def run_investigation(
         schema_version=resolved_judgment.schema_version if resolved_judgment else "1.0",
         request_hash=resolved_judgment.request_hash if resolved_judgment else None,
         response_hash=resolved_judgment.response_hash if resolved_judgment else None,
+        cited_evidence_ids=resolved_judgment.evidence_refs if resolved_judgment else [],
+        claim_verification=(
+            {key: value for key, value in verification.items() if key != "claim_results"}
+            if verification else None
+        ),
+        severity_calibration=final_state.get("severity_calibration") or {},
+        structured_response_valid=resolved_judgment.structured_response_valid if resolved_judgment else None,
+        llm_call_count=final_state.get("llm_call_count", 0),
         evidence_provenance=provenance,
         agent_report=final_state.get("final_report", ""),
     )

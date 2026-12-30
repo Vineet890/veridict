@@ -9,6 +9,8 @@
 4. **Independent Human Gate**: Try approving as the analyst who created the investigation (denied by maker/checker SoD). Approve as a second `approver` user — show the atomic `approval_actions` row, incremented `version`, and `outbox_events` record.
 5. **Exact Offline Replay & Audit Verification**: Trigger `exact` replay (recomputes purely from `execution_manifest` + `Decimal` math, zero LLM calls) and run `GET /audit/verify` to confirm SHA-256 chain integrity.
 
+For a genuine CPU demo that never contacts a remote AI provider, follow the [local evaluation walkthrough](eval_report.local_ai.md#reproduce-the-offline-investigation-on-windows). Explain the difference between valid JSON, an in-context citation ID, and a supported rationale. The measured NLI and injection alternatives were left out of the release path.
+
 ## 2. Architecture & Exact Files to Know
 - **Modular monolith + durable worker**: `services/api/` (FastAPI), `services/worker/main.py` (standalone `FOR UPDATE SKIP LOCKED` worker), `services/mcp/server.py` (read-oriented stdio MCP).
 - **Database-enforced tenant isolation (`P0-02`)**: `migrations/0011_production_hardening.sql` enables PostgreSQL Row-Level Security (`veridict_current_tenant()`) with **no spoofable bypass GUC**. Runtime role `veridict_runtime` is non-superuser, non-`BYPASSRLS`. `packages/db/connection.py:pooled_connection(tenant_id=...)` sets transaction-local `app.tenant_id` (`is_local=true`), guaranteed reset on commit/rollback.

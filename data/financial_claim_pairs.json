@@ -1,0 +1,66 @@
+{
+  "version": "sec-claim-pairs-v1",
+  "provenance": "Provisional AI-assisted claims against real SEC passages; not independently reviewed. Neutral means not established by this passage.",
+  "passages": [
+    {
+      "source_id": "sec:0000320193-26-000026",
+      "chunk_index": 1,
+      "start": "The Company has international operations",
+      "claims": {
+        "ENTAILED": "Most of Apple's supplier facilities are outside the United States.",
+        "CONTRADICTED": "Most of Apple's supplier facilities are in the United States.",
+        "NEUTRAL": "Apple plans to open a manufacturing plant in Canada."
+      }
+    },
+    {
+      "source_id": "sec:0001045810-26-000021",
+      "chunk_index": 1,
+      "start": "Revenue growth in fiscal year 2026",
+      "claims": {
+        "ENTAILED": "Blackwell made up more than half of NVIDIA's Data Center revenue.",
+        "CONTRADICTED": "Blackwell made up less than half of NVIDIA's Data Center revenue.",
+        "NEUTRAL": "NVIDIA expects Blackwell's share of Data Center revenue to decline next fiscal year."
+      }
+    },
+    {
+      "source_id": "sec:0001045810-26-000021",
+      "chunk_index": 3,
+      "start": "In February 2026, the USG granted a license",
+      "claims": {
+        "ENTAILED": "The H200 license covers limited shipments to specific customers based in China.",
+        "CONTRADICTED": "NVIDIA generated revenue under the H200 licensing program before this filing.",
+        "NEUTRAL": "NVIDIA's first H200 shipments under the license will be larger than its first shipments to Europe."
+      }
+    },
+    {
+      "source_id": "sec:0001628280-26-003942",
+      "chunk_index": 3,
+      "start": "limitations on the ability of holders of our Class A Common Stock",
+      "claims": {
+        "ENTAILED": "Meta's founder controls more than half of the voting power.",
+        "CONTRADICTED": "Meta's founder controls less than half of the voting power.",
+        "NEUTRAL": "Meta is considering a shareholder vote on its dual-class structure."
+      }
+    },
+    {
+      "source_id": "sec:0001628280-26-003952",
+      "chunk_index": 3,
+      "start": "Our products contain thousands of parts",
+      "claims": {
+        "ENTAILED": "Tesla buys components from hundreds of suppliers, including some sole sources.",
+        "CONTRADICTED": "Tesla has no single-source direct suppliers.",
+        "NEUTRAL": "Tesla intends to replace three of its sole-source suppliers next year."
+      }
+    },
+    {
+      "source_id": "sec:0001193125-26-323660",
+      "chunk_index": 3,
+      "start": "Competing platforms have content and application marketplaces",
+      "claims": {
+        "ENTAILED": "Moving data and repurchasing apps can impose costs when users switch platforms.",
+        "CONTRADICTED": "Users never incur a cost to move data or purchase new apps when they switch platforms.",
+        "NEUTRAL": "Microsoft intends to subsidize data transfers for users switching platforms."
+      }
+    }
+  ]
+}
