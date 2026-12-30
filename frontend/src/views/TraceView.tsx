@@ -30,6 +30,15 @@ function spanDepth(spans: TraceResult["spans"], index: number): number {
   return depth;
 }
 
+function toNum(value: number | string | null | undefined): number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
 export function TraceView({ investigationId, onBack, embedded = false }: Props) {
   const [data, setData] = useState<TraceResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +52,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
   }, [investigationId]);
 
   const maxLatency = data
-    ? Math.max(...data.spans.map((s) => s.latency_ms ?? 0), 1)
+    ? Math.max(...data.spans.map((s) => toNum(s.latency_ms)), 1)
     : 1;
 
   return (
@@ -98,23 +107,23 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
             <div className={embedded ? "border-l border-border py-3 pl-4 lg:px-4" : "border-l border-border p-5"}>
               <div className="metric-label">Duration</div>
               <div className="metric-value text-[24px] leading-7">
-                {(data.trace.total_latency_ms ?? 0).toFixed(0)} ms
+                {toNum(data.trace.total_latency_ms).toFixed(0)} ms
               </div>
               <div className="metric-meta">{data.spans.length} steps</div>
             </div>
             <div className={embedded ? "border-t border-border py-3 pr-4 lg:border-l lg:border-t-0 lg:px-4" : "border-t border-border p-5 lg:border-l lg:border-t-0"}>
               <div className="metric-label">Tokens</div>
               <div className="metric-value text-[24px] leading-7">
-                {(data.trace.total_tokens_in + data.trace.total_tokens_out).toLocaleString()}
+                {(toNum(data.trace.total_tokens_in) + toNum(data.trace.total_tokens_out)).toLocaleString()}
               </div>
               <div className="metric-meta">
-                {data.trace.total_tokens_in} in · {data.trace.total_tokens_out} out
+                {toNum(data.trace.total_tokens_in)} in · {toNum(data.trace.total_tokens_out)} out
               </div>
             </div>
             <div className={embedded ? "border-l border-t border-border py-3 pl-4 lg:border-t-0 lg:pr-0" : "border-l border-t border-border p-5 lg:border-t-0"}>
               <div className="metric-label">Est. cost</div>
               <div className="metric-value text-[24px] leading-7">
-                ${data.trace.total_cost_usd.toFixed(6)}
+                ${toNum(data.trace.total_cost_usd).toFixed(6)}
               </div>
               <div className="metric-meta">Metered per step</div>
             </div>
@@ -137,7 +146,7 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                     const depth = spanDepth(data.spans, i);
                     const width = Math.max(
                       4,
-                      Math.round(((span.latency_ms ?? 0) / maxLatency) * 100)
+                      Math.round((toNum(span.latency_ms) / maxLatency) * 100)
                     );
                     return (
                       <tr key={span.span_id}>
@@ -176,11 +185,11 @@ export function TraceView({ investigationId, onBack, embedded = false }: Props) 
                           </div>
                         </td>
                         <td className="num text-[12px] text-foreground">
-                          {(span.latency_ms ?? 0).toFixed(0)} ms
+                          {toNum(span.latency_ms).toFixed(0)} ms
                         </td>
                         <td className="num text-[11.5px] text-muted-foreground">
-                          {span.estimated_cost_usd > 0
-                            ? `$${span.estimated_cost_usd.toFixed(6)}`
+                          {toNum(span.estimated_cost_usd) > 0
+                            ? `$${toNum(span.estimated_cost_usd).toFixed(6)}`
                             : "—"}
                         </td>
                       </tr>
